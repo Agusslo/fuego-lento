@@ -26,8 +26,9 @@ const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCa
 const OUT = '<span class="out">Sin stock</span>';
 const pizzaItem = (p, i) => `<li class="item${p.sinStock ? ' is-out' : ''}"><div class="it"><h4>${esc(p.nombre)}</h4><p>${esc(p.descripcion)}</p>`
   + `<p class="sz">${SIZES.filter((s) => p.precios[s.id]).map((s) => `${esc(s.nombre)} <b>${money(p.precios[s.id])}</b>`).join('<i aria-hidden="true"> · </i>')}</p></div>`
-  + `<div class="acts">${p.sinStock ? OUT : `<button class="btn" type="button" data-pizza="${i}" aria-label="Armar la pizza ${esc(p.nombre)}">Armala</button>`}</div></li>`;
-const addBtn = (it, c, i, k, label, price) => `<button class="btn" type="button" data-c="${c}" data-i="${i}" data-k="${k}" aria-label="Agregar ${esc(k === 'd' ? 'una docena de ' + it.nombre : it.nombre)}, ${money(price)}">${label} <b>${money(price)}</b></button>`;
+  + `<div class="acts">${p.sinStock ? OUT : `<button class="btn" type="button" data-pizza="${i}">Armala<span class="sr"> la ${esc(p.nombre)}</span></button>`}</div></li>`;
+// el nombre del producto va oculto dentro del botón: el lector de pantalla dice "Docena $17.000 de Carne cortada a cuchillo"
+const addBtn = (it, c, i, k, label, price) => `<button class="btn" type="button" data-c="${c}" data-i="${i}" data-k="${k}">${label} <b>${money(price)}</b><span class="sr"> de ${esc(it.nombre)}</span></button>`;
 const item = (it, c, i) => `<li class="item${it.sinStock ? ' is-out' : ''}"><div class="it"><h4>${esc(it.nombre)}</h4>${it.descripcion ? `<p>${esc(it.descripcion)}</p>` : ''}</div>`
   + `<div class="acts">${it.sinStock ? OUT : addBtn(it, c, i, 'u', it.docena ? 'Unidad' : 'Agregar', it.precio) + (it.docena ? addBtn(it, c, i, 'd', 'Docena', it.docena) : '')}</div></li>`;
 const catSection = (id, title, note, items) => `<section class="cat" id="${id}" aria-labelledby="${id}-t"><h3 id="${id}-t">${esc(title)}</h3>${note ? `<p class="cat-note">${esc(note)}</p>` : ''}<ul class="items">${items}</ul></section>`;

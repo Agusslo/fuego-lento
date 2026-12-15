@@ -3,7 +3,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import gsap from 'gsap';
 import { createToppings, sampleHalf } from './toppings.js';
-import { noise2, wobble, ramp } from './noise.js';
+import { noise2, spots, wobble, ramp } from './noise.js';
 
 // La pizza 3D, hecha toda con código (sin modelos ni texturas para bajar): masa con borde irregular, salsa,
 // queso derretido y toppings instanciados que caen. Cada mitad tiene su gusto. Se gira arrastrando.
@@ -24,7 +24,9 @@ const HALF_ANGLE = Math.PI; // cada mitad: θ de h·π a (h+1)·π, con (x, z) =
 function doughGeometry() {
   const prof = [[0, 0], [R * 0.5, 0], [R - 0.07, 0], [R - 0.015, 0.035], [R, 0.085], [R - 0.012, 0.145], [R - 0.05, 0.195], [R - 0.11, 0.21],
     [R - 0.17, 0.17], [R - 0.21, 0.1], [R - 0.26, 0.068], [R * 0.6, 0.06], [R * 0.3, 0.06], [0, 0.06]];
-  let g = new THREE.LatheGeometry(prof.map(([r, y]) => new THREE.Vector2(r, y)), 160);
+  // el perfil pasa por una curva suave con muchos puntos: borde redondo y manchas de horno sin escalones
+  const curve = new THREE.CatmullRomCurve3(prof.map(([r, y]) => new THREE.Vector3(r, y, 0)), false, 'centripetal');
+  let g = new THREE.LatheGeometry(curve.getPoints(56).map((v) => new THREE.Vector2(Math.max(0, v.x), v.y)), 256);
   g.deleteAttribute('uv');
   g.deleteAttribute('normal');
   g = mergeVertices(g); // la costura del giro queda soldada: sin línea en las normales
@@ -39,9 +41,9 @@ function doughGeometry() {
     y += rim * (0.035 * Math.sin(5 * th + 0.7) + 0.02 * Math.sin(11 * th + 2.3) + 0.012 * noise2(x * 6, z * 6));
     pos.setXYZ(i, x, y, z);
     // borde dorado con manchas de leña (más en lo alto), base enharinada
-    const n = noise2(x * 6.5 + y * 8, z * 6.5);
+    const n = spots(x * 6 + y * 2, z * 6 - y * 2);
     if (y < 0.02) c.copy(flour).lerp(char, 0.55 * ramp(0.62, 0.8, n));
-    else if (rim > 0) c.copy(golden).lerp(deep, ramp(0.3, 0.75, noise2(x * 1.7, z * 1.7)) * 0.8).lerp(char, 0.9 * ramp(0.6, 0.74, n) * Math.min(1, y / 0.12));
+    else if (rim > 0) c.copy(golden).lerp(deep, ramp(0.3, 0.75, noise2(x * 1.7, z * 1.7)) * 0.8).lerp(char, 0.9 * ramp(0.58, 0.7, n) * Math.min(1, y / 0.12));
     else c.copy(inner);
     c.toArray(col, i * 3);
   }
@@ -52,7 +54,7 @@ function doughGeometry() {
 
 // Disco de media pizza (salsa o queso) con el borde irregular; `top(x, z, r)` da el alto de cada punto
 function halfDisc(h, radius, rings, wob, top) {
-  const g = new THREE.RingGeometry(0, radius, 96, rings, h * HALF_ANGLE, HALF_ANGLE);
+  const g = new THREE.RingGeometry(0, radius, 160, rings, h * HALF_ANGLE, HALF_ANGLE);
   g.rotateX(-Math.PI / 2);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
@@ -67,12 +69,12 @@ function halfDisc(h, radius, rings, wob, top) {
 const cheeseTop = (x, z, u) => 0.088 + 0.024 * noise2(x * 2.6 + 9, z * 2.6) - 0.022 * u ** 6;
 const onCheese = (x, z) => cheeseTop(x, z, Math.hypot(x, z) / CHEESE_R);
 function cheeseGeometry(h) {
-  const g = halfDisc(h, CHEESE_R, 28, 2.6, cheeseTop);
+  const g = halfDisc(h, CHEESE_R, 48, 2.6, cheeseTop);
   const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
   const cream = new THREE.Color('#f2cc72'), gold = new THREE.Color('#d48a36'), spot = new THREE.Color('#a3521b'), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), u = Math.hypot(x, z) / CHEESE_R;
-    c.copy(cream).lerp(gold, Math.min(1, ramp(0.48, 0.72, noise2(x * 2.2, z * 2.2 + 4)) + u ** 5 * 0.7)).lerp(spot, 0.75 * ramp(0.66, 0.8, noise2(x * 6, z * 6 + 2)));
+    c.copy(cream).lerp(gold, Math.min(1, 0.45 * ramp(0.45, 0.8, spots(x * 3, z * 3 + 4)) + u ** 5 * 0.7)).lerp(spot, 0.55 * ramp(0.58, 0.78, spots(x * 7, z * 7 + 2)));
     c.toArray(col, i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -160,7 +162,7 @@ export function createPizza({ canvas, stage, motion }) {
   pmrem.dispose();
 
   const cam = new THREE.PerspectiveCamera(26, POSTER_W / POSTER_H, 0.1, 50);
-  cam.position.set(0, 4.5, 5.45);
+  cam.position.set(0, 4.07, 4.92);
   cam.lookAt(0, -0.18, 0);
 
   // Luz de horno: principal cálida con sombra, contraluz de brasa y relleno

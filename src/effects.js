@@ -19,7 +19,7 @@ export function createTitle(el, motion) {
     },
     reveal() {
       if (!split) return gsap.timeline();
-      return gsap.from(split.chars, { yPercent: 60, rotateX: -70, opacity: 0, transformOrigin: '50% 100%', stagger: 0.022, duration: 0.5, ease: 'back.out(1.7)' });
+      return gsap.from(split.chars, { yPercent: 70, opacity: 0, stagger: 0.022, duration: 0.5, ease: 'back.out(1.7)' });
     },
   };
 }

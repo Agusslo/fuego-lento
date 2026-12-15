@@ -19,6 +19,13 @@ export function noise2(x, y) {
   return a + (b - a) * sy;
 }
 
+/** Dos octavas giradas entre sí: manchas redondeadas, sin la grilla del ruido a la vista. */
+export function spots(x, y) {
+  const a = noise2(x * 0.866 - y * 0.5, x * 0.5 + y * 0.866);
+  const b = noise2((x * 0.259 + y * 0.966) * 2.3 + 17, (-x * 0.966 + y * 0.259) * 2.3);
+  return a * 0.65 + b * 0.35;
+}
+
 /** Borde irregular según el ángulo: senos de frecuencia entera, así cierra sin costura. */
 export const wobble = (th, amp) => amp * (0.028 * Math.sin(3 * th + 1.3) + 0.016 * Math.sin(5 * th + 0.4) + 0.009 * Math.sin(11 * th + 2.1));
 

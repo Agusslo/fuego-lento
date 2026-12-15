@@ -44,7 +44,7 @@ function leafGeometry() {
 
 // n: cuántos por mitad. y: alto sobre la capa de abajo. free: puede pisar a otros (queso gratinado, hojas encima)
 const KINDS = {
-  muzzarella: { n: 10, y: 0, free: true, color: '#e9bf6c', rough: 0.38, make: () => new THREE.SphereGeometry(0.085, 12, 6).scale(1, 0.28, 1) },
+  muzzarella: { n: 6, y: -0.006, free: true, color: '#e3ad5f', rough: 0.36, make: () => new THREE.SphereGeometry(0.075, 12, 6).scale(1, 0.22, 1) }, // burbujas gratinadas
   tomate: { n: 5, y: -0.002, color: '#d2391f', rough: 0.35, make: () => new THREE.CylinderGeometry(0.15, 0.15, 0.022, 22) },
   jamon: { n: 7, y: 0.004, tilt: 0.1, color: '#da8f87', rough: 0.55, make: hamGeometry },
   morron: { n: 6, y: 0.008, color: '#c0261a', rough: 0.3, make: () => new THREE.TorusGeometry(0.13, 0.022, 6, 16, 1.7).rotateX(Math.PI / 2).scale(1, 0.5, 1) },
