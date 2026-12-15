@@ -1,0 +1,109 @@
+import { defineConfig } from 'vite';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { prerender, faviconSvg, manifest } from './src/render.js';
+import config from './src/config.js';
+import { checkConfig } from './src/config-check.js';
+
+const problems = checkConfig(config);
+if (problems.length) throw new Error('Revisá src/config.js:\n  - ' + problems.join('\n  - '));
+
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+// Viene de tu compu, de una pestaña de este mismo sitio y con un dominio local: así ninguna otra página
+// abierta en el navegador puede mandar posters (ni directo ni con DNS rebinding)
+const isOwnPage = (req) => LOOPBACK.has(req.socket.remoteAddress) && req.headers['sec-fetch-site'] === 'same-origin' && LOCAL_HOST.test(req.headers.host ?? '');
+const MAX_BODY_BYTES = 12_000_000;
+const POSTER_COUNT = config.pizzas.length;
+
+const isWebp = (buf) => buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
+const isPng = (buf) => buf.toString('hex', 0, 8) === '89504e470d0a1a0a';
+const isJpeg = (buf) => buf.toString('hex', 0, 3) === 'ffd8ff';
+const b64 = (v) => Buffer.from(String(v), 'base64');
+// .ico de una sola imagen PNG adentro (lo aceptan todos los navegadores actuales)
+function icoFromPng(png, size) {
+  const head = Buffer.alloc(22);
+  head.writeUInt16LE(1, 2); // tipo: ícono
+  head.writeUInt16LE(1, 4); // una imagen
+  head.writeUInt8(size, 6);
+  head.writeUInt8(size, 7);
+  head.writeUInt16LE(1, 10);
+  head.writeUInt16LE(32, 12);
+  head.writeUInt32LE(png.length, 14);
+  head.writeUInt32LE(22, 18);
+  return Buffer.concat([head, png]);
+}
+
+// Solo en dev: recibe las imágenes que genera http://localhost:5173/?posters (posters-dev.js) y las guarda en public/:
+// un poster por pizza, favicon.ico, apple-touch-icon.png y share.jpg. Llegan todas en un pedido: escribir en
+// public/ puede recargar la página y cortaría una generación de a una.
+const posterWriter = {
+  name: 'poster-writer',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use('/__posters', async (req, res) => {
+      if (req.method !== 'POST' || !isOwnPage(req)) {
+        res.statusCode = 403;
+        return res.end();
+      }
+      const chunks = [];
+      let size = 0;
+      for await (const c of req) {
+        size += c.length;
+        if (size > MAX_BODY_BYTES) { res.statusCode = 413; return res.end(); }
+        chunks.push(c);
+      }
+      let got = null;
+      try {
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if (Array.isArray(body.posters) && body.posters.length === POSTER_COUNT) {
+          got = { posters: body.posters.map(b64), icon32: b64(body.icon32), icon180: b64(body.icon180), share: b64(body.share) };
+        }
+      } catch {
+        got = null;
+      }
+      if (!got || !got.posters.every(isWebp) || !isPng(got.icon32) || !isPng(got.icon180) || !isJpeg(got.share)) {
+        res.statusCode = 400;
+        return res.end(`se esperaban ${POSTER_COUNT} WebP, dos PNG y un JPEG`);
+      }
+      await mkdir('public/posters', { recursive: true });
+      await Promise.all([
+        ...got.posters.map((b, i) => writeFile(`public/posters/${i}.webp`, b)),
+        writeFile('public/favicon.ico', icoFromPng(got.icon32, 32)),
+        writeFile('public/apple-touch-icon.png', got.icon180),
+        writeFile('public/share.jpg', got.share),
+      ]);
+      res.end('ok');
+    });
+  },
+};
+
+// Rellena los <!--clave--> de index.html con la primera pizza (ver src/render.js)
+const prerenderPage = {
+  name: 'prerender',
+  transformIndexHtml: {
+    order: 'pre',
+    handler(html) {
+      const parts = prerender();
+      return html.replace(/<!--(\w+)-->/g, (m, key) => parts[key] ?? m);
+    },
+  },
+};
+
+// favicon.svg y site.webmanifest salen de config.js: en dev se sirven, al construir se escriben en dist/
+const brandFiles = () => ({ 'favicon.svg': ['image/svg+xml', faviconSvg()], 'site.webmanifest': ['application/manifest+json', manifest()] });
+const brand = {
+  name: 'brand-files',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const file = brandFiles()[req.url.split('?')[0].slice(1)];
+      if (!file) return next();
+      res.setHeader('content-type', file[0]);
+      res.end(file[1]);
+    });
+  },
+  generateBundle() {
+    for (const [fileName, [, source]] of Object.entries(brandFiles())) this.emitFile({ type: 'asset', fileName, source });
+  },
+};
+
+export default defineConfig({ plugins: [prerenderPage, posterWriter, brand] });

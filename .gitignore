@@ -1,0 +1,34 @@
+# Dependencias y build
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Vite
+.vite/
+vite.config.*.timestamp-*
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel/
+
+# Herramientas del editor y del asistente (skills instalados: se restauran con skills-lock.json)
+.agents/
+.claude/settings.local.json
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Sistema
+.DS_Store
+Thumbs.db
