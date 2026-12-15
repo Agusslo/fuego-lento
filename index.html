@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="es" style="<!--vars-->">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--head-->
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Fraunces:ital,opsz,wght@0,9..144,600..800;1,9..144,700..900&display=swap">
+<link rel="preload" as="image" href="/posters/0.webp" type="image/webp" fetchpriority="high">
+<link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<a class="skip" href="#cfg">Saltar al armado de la pizza</a>
+<div class="page">
+
+<header class="hero" id="hero">
+<div class="embers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<nav aria-label="Principal">
+  <a class="logo" href="#" aria-label="<!--logoLabel-->"><!--logo--></a>
+  <a class="l" href="#carta">La carta</a>
+  <a class="l" href="#local">El local y horarios</a>
+  <button class="bag" id="bagBtn" type="button" aria-haspopup="dialog">Tu pedido <b id="bagN">0</b></button>
+</nav>
+
+<div class="wrap">
+  <div class="copy">
+    <p class="eyebrow"><!--bajada--></p>
+    <p class="open" hidden><i aria-hidden="true"></i><span></span></p>
+    <h1 id="name"><!--name--></h1>
+    <p class="d" id="desc"><!--desc--></p>
+    <ul class="tags" id="tags" aria-label="Lleva"><!--tags--></ul>
+    <p class="price"><span id="sizeName"><!--sizeName--></span> <strong id="price"><!--price--></strong></p>
+    <!--note-->
+  </div>
+
+  <div class="stage" id="stage">
+    <div id="posterWrap"><img id="poster" src="/posters/0.webp" width="1000" height="800" alt="" fetchpriority="high" draggable="false"></div>
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <div class="turn">
+      <button class="arr" id="rotL" type="button" aria-label="Girar la pizza a la izquierda"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg></button>
+      <span class="hint">Arrastrala para girarla</span>
+      <button class="arr" id="rotR" type="button" aria-label="Girar la pizza a la derecha"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5"/></svg></button>
+    </div>
+  </div>
+
+  <form class="panel" id="cfg" aria-labelledby="armarT" tabindex="-1">
+    <div class="ph"><h2 id="armarT">Armá tu pizza</h2><label class="switch"><input type="checkbox" id="half" name="half"><span>Mitad y mitad</span></label></div>
+    <fieldset><legend id="legA">Gusto</legend><div class="pills" id="pa"><!--pillsA--></div></fieldset>
+    <fieldset id="fsB" hidden><legend>Otra mitad</legend><div class="pills" id="pb"><!--pillsB--></div></fieldset>
+    <fieldset><legend>Tamaño</legend><div class="pills sizes" id="ps"><!--sizes--></div></fieldset>
+    <div class="buy">
+      <div class="qty"><button type="button" id="minus" aria-label="Una pizza menos"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output id="q" aria-label="Cantidad">1</output><button type="button" id="plus" aria-label="Una pizza más"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <button class="add" id="add" type="submit"><!--add--></button>
+    </div>
+  </form>
+</div>
+<p class="sr" id="live" aria-live="polite"></p>
+</header>
+
+<div class="marquee" aria-hidden="true"><div class="mq-track"><p><!--marquee--></p></div></div>
+
+<main>
+<section class="band carta" id="carta" aria-labelledby="cartaT">
+  <div class="carta-head"><h2 id="cartaT"><!--cartaTitle--></h2><p><!--cartaIntro--></p></div>
+  <nav class="cats" aria-label="Categorías de la carta"><!--catNav--></nav>
+  <div id="cats"><!--carta--></div>
+</section>
+
+<section class="band loc" id="local" aria-labelledby="localT">
+  <div class="local">
+    <div><h2 id="localT"><!--localTitle--></h2><!--localText--></div>
+    <div><p class="open" hidden><i aria-hidden="true"></i><span></span></p><h3>Horarios</h3><ul class="hrs"><!--hours--></ul></div>
+  </div>
+</section>
+</main>
+</div>
+
+<footer class="foot" id="foot">
+  <div class="foot-top"><span><!--foot--></span><span class="redes"><!--socials--></span><a href="#hero">Volver arriba</a></div>
+  <a class="foot-mark" href="#hero" aria-label="<!--footLabel-->"><!--footMark--></a>
+  <!--demo-->
+  <p class="foot-cred">Pizza 3D hecha con código en three.js. Tipografías Fraunces y Bricolage Grotesque (OFL).</p>
+</footer>
+
+<div class="mbar" role="region" aria-label="Pedido rápido"><span id="mName"><!--name--></span><button class="ma" id="mAdd" type="button">Agregar</button><button class="mc" id="mCart" type="button" aria-haspopup="dialog">Pedido <b id="mN">0</b></button></div>
+
+<dialog id="cart" aria-labelledby="cartT" data-lenis-prevent>
+  <div class="ch"><h2 id="cartT">Tu pedido</h2><button class="x" id="close" type="button" aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="cstep" id="list">
+    <ul id="items"></ul>
+    <label class="field">Aclaraciones <small>(opcional)</small><textarea name="aclaraciones" form="order" rows="2" maxlength="300" placeholder="Bien cocida, sin aceitunas, cortada en 12…"></textarea></label>
+    <div class="tot"><span>Subtotal</span><b id="total">$0</b></div>
+    <button class="wa" id="toForm" type="button" disabled>Seguir</button>
+  </div>
+  <!-- paso final: los datos van en el mensaje de WhatsApp -->
+  <form class="cstep" id="order" hidden>
+    <label class="field">Tu nombre<input name="nombre" autocomplete="name" maxlength="60" required></label>
+    <fieldset><legend>Entrega</legend><div class="pills"><!--entregas--></div></fieldset>
+    <div class="deliv" id="deliv" hidden>
+      <label class="field">Dirección<input name="direccion" autocomplete="street-address" maxlength="120" placeholder="Calle, número, piso"></label>
+      <div class="geo"><button class="go" id="geo" type="button">Mandar mi ubicación</button><p id="geoMsg" aria-live="polite"><!--envio--></p></div>
+      <input type="hidden" name="ubicacion">
+    </div>
+    <label class="field">Horario <small>(vacío = lo antes posible)</small><input name="hora" type="time"></label>
+    <fieldset><legend>Forma de pago</legend><div class="pills"><!--pagos--></div></fieldset>
+    <div class="tot"><span>Total</span><b id="total2">$0</b></div>
+    <button class="wa" id="wa" type="submit">Enviar pedido por WhatsApp</button>
+    <button class="back" id="back" type="button">Volver al pedido</button>
+  </form>
+</dialog>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
