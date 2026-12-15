@@ -10,7 +10,9 @@
 <link rel="manifest" href="site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Fraunces:ital,opsz,wght@0,9..144,600..800;1,9..144,700..900&display=swap">
+<!-- Fuentes sin bloquear el primer pintado: se ve la del sistema y cambia cuando llegan -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Fraunces:ital,opsz,wght@0,9..144,600..800;1,9..144,700..900&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Fraunces:ital,opsz,wght@0,9..144,600..800;1,9..144,700..900&display=swap"></noscript>
 <link rel="preload" as="image" href="/posters/0.webp" type="image/webp" fetchpriority="high">
 <link rel="stylesheet" href="/src/styles.css">
 </head>
