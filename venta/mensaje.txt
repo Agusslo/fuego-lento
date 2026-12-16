@@ -1,0 +1,15 @@
+¡Hola! ¿Cómo andan? Soy Agustín, programador web.
+
+Armé un sitio pensado para pizzerías y casas de comida y me encantaría mostrárselo. Es una demo con una pizzería de ejemplo:
+https://agusslo.github.io/fuego-lento/
+
+Lo que hace:
+- El cliente ve la comida en 3D (pizza, empanadas, panchos, hamburguesas y papas) y arma su pedido, con mitad y mitad incluida.
+- Les manda el pedido completo por WhatsApp: nombre, retiro o delivery con dirección y ubicación, horario, forma de pago y con cuánto paga.
+- Muestra solo si están abiertos o cerrados según sus turnos y tiene un botón para llegar con Google Maps.
+- Va con dominio propio (tupizzeria.com.ar) y anda perfecto en el celular.
+
+Les dejo la propuesta con precios en el PDF. Si les copa, la armo con su carta, precios, colores y logo en 5 a 7 días hábiles.
+
+Pruébenla desde el celu y cualquier cosa me escriben. ¡Gracias!
+Agustín López · Desarrollo web

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Propuesta: sitio web para pizzerías y casas de comida</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Fraunces:ital,opsz,wght@0,9..144,600..800;1,9..144,700..900&display=block">
+<style>
+  @page { size: A4; margin: 0 }
+  * { box-sizing: border-box }
+  html, body { margin: 0 }
+  body { width: 210mm; height: 297mm; overflow: hidden; position: relative; background: #f6ecdc; color: #17110e; font: 10pt/1.4 'Bricolage Grotesque', system-ui, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  .top { background: #17110e; color: #f6ecdc; padding: 11mm 14mm 0; height: 80mm; position: relative; overflow: hidden }
+  .kick { font: 700 8pt 'Bricolage Grotesque'; letter-spacing: .14em; text-transform: uppercase; color: #f2a03d; margin: 0 }
+  h1 { font: italic 900 25pt/1.02 Fraunces, Georgia, serif; margin: 2.5mm 0 2.5mm; max-width: 96mm; letter-spacing: -.01em }
+  .lead { margin: 0; max-width: 90mm; font-size: 10.5pt; color: #e6d7c0 }
+  .shots { position: absolute; right: 10mm; top: 9mm; width: 84mm; height: 70mm }
+  .shots .pc { position: absolute; left: 0; top: 4mm; width: 72mm; border-radius: 3mm; box-shadow: 0 6mm 12mm -5mm rgba(0,0,0,.7) }
+  .shots .ph { position: absolute; right: 0; top: 16mm; width: 25mm; border-radius: 4mm; border: 1.3mm solid #3a2c24; box-shadow: 0 6mm 12mm -5mm rgba(0,0,0,.7) }
+  main { padding: 6mm 14mm 0 }
+  h2 { font: italic 900 14pt Fraunces, Georgia, serif; margin: 0 0 2.5mm }
+  .feat { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm }
+  .feat li { background: #fff; border: .3mm solid #e4d3bb; border-radius: 3mm; padding: 2.6mm 3.4mm }
+  .feat b { display: block; font-weight: 700; margin-bottom: .5mm }
+  .feat span { font-size: 8.8pt; line-height: 1.38; color: #5a4a3e }
+  .cols { display: grid; grid-template-columns: 1fr 1.08fr; gap: 0 9mm; margin-top: 6mm }
+  .cols ul { margin: 0; padding-left: 4.5mm }
+  .cols li { margin-bottom: .9mm }
+  .cols li::marker { color: #b8401a }
+  .plazo { margin-top: 4.5mm }
+  .big { font: italic 900 19pt/1 Fraunces, Georgia, serif; margin: 0 0 1.2mm; color: #b8401a }
+  .small { font-size: 8.8pt; color: #5a4a3e; margin: 0 }
+  .price { align-self: start; border: .5mm solid #17110e; border-radius: 3mm; overflow: hidden; background: #fff }
+  .price .h { background: #17110e; color: #f6ecdc; font: 700 8pt 'Bricolage Grotesque'; letter-spacing: .14em; text-transform: uppercase; padding: 2mm 4mm }
+  .row { padding: 2.8mm 4mm; border-top: .3mm solid #e4d3bb }
+  .h + .row { border-top: 0 }
+  .row .l { display: flex; justify-content: space-between; align-items: baseline; gap: 3mm }
+  .row b { font-weight: 700 }
+  .row .n { font: italic 900 16pt/1 Fraunces, Georgia, serif; white-space: nowrap }
+  .row .n small { font: 500 8.5pt 'Bricolage Grotesque' }
+  .row .d { font-size: 8.6pt; line-height: 1.35; color: #5a4a3e; margin: .8mm 0 0 }
+  .row.opt { background: #fbf3e6 }
+  .price .foot { margin: 0; padding: 2mm 4mm 2.4mm; border-top: .3mm solid #e4d3bb; font-size: 8pt; line-height: 1.35; color: #5a4a3e }
+  footer { position: absolute; left: 0; right: 0; bottom: 0; height: 30mm; background: #b8401a; color: #fff6ea; display: flex; align-items: center; gap: 5mm; padding: 0 14mm }
+  footer img { width: 22mm; height: 22mm; border-radius: 2mm; background: #fff; flex: none }
+  footer p { margin: 0 }
+  footer .demo { flex: 1 }
+  footer .t { font: italic 900 13pt Fraunces, Georgia, serif; margin-bottom: .6mm }
+  footer .u { font-weight: 700; color: #ffd08a; white-space: nowrap }
+  footer .note { font-size: 8pt; color: #f3c9b4; margin-top: .8mm }
+  footer .me { flex: none; width: 52mm; border-left: .3mm solid #d9744e; padding-left: 6mm }
+  footer .name { font: italic 900 13pt Fraunces, Georgia, serif }
+  footer .role { font-size: 9pt; color: #f3c9b4; margin-bottom: 2.5mm }
+  footer .wa { display: flex; align-items: flex-end; gap: 2mm; font-size: 9pt; font-weight: 700 }
+  footer .wa i { flex: 1; height: 5mm; border-bottom: .3mm dashed #f3c9b4 }
+</style>
+</head>
+<body>
+  <section class="top">
+    <p class="kick">Propuesta · Sitio web para pizzerías</p>
+    <h1>Tu carta en 3D y los pedidos por WhatsApp</h1>
+    <p class="lead">Un sitio a medida con tus comidas, precios y colores. El cliente arma su pedido, ve cómo queda y te lo manda completo, listo para el horno.</p>
+    <div class="shots">
+      <img class="pc" src="compu.jpg" alt="">
+      <img class="ph" src="celu.jpg" alt="">
+    </div>
+  </section>
+
+  <main>
+    <h2>Qué incluye</h2>
+    <ul class="feat">
+      <li><b>Comida en 3D</b><span>Pizza, empanadas, panchos, hamburguesas y papas. Se gira con el dedo y cambia al instante.</span></li>
+      <li><b>Mitad y mitad</b><span>El cliente elige dos gustos y tamaño, y el precio se calcula solo.</span></li>
+      <li><b>Pedido completo por WhatsApp</b><span>Comida, aclaraciones, nombre, retiro o delivery con dirección, horario y pago.</span></li>
+      <li><b>Delivery sin vueltas</b><span>Botón para mandar la ubicación del celu y "¿con cuánto pagás?" para el vuelto.</span></li>
+      <li><b>Abierto o cerrado</b><span>Calculado con tus turnos. Si está cerrado, el pedido queda para cuando abran.</span></li>
+      <li><b>Dominio propio</b><span>Tu sitio en tupizzeria.com.ar, con https y pensado primero para el celular.</span></li>
+    </ul>
+
+    <div class="cols">
+      <div>
+        <h2>Qué recibís</h2>
+        <ul>
+          <li>El sitio publicado con tu carta, logo y colores.</li>
+          <li>Trámite del dominio .com.ar a nombre del local (arancel de NIC aparte: $8.500/año, lo paga el local).</li>
+          <li>Hosting incluido.</li>
+          <li>QR para el mostrador, las cajas de pizza o los volantes.</li>
+          <li>Datos para que Google muestre tu horario, dirección y teléfono.</li>
+          <li>Una ronda de ajustes.</li>
+        </ul>
+        <div class="plazo">
+          <h2>Plazo de entrega</h2>
+          <p class="big">5 a 7 días hábiles</p>
+          <p class="small">Desde que recibimos carta, precios, horarios y logo. Incluye una ronda de ajustes.</p>
+        </div>
+      </div>
+
+      <div class="price">
+        <div class="h">Inversión</div>
+        <div class="row">
+          <div class="l"><b>Sitio completo</b><span class="n">$200.000</span></div>
+          <p class="d">Pago único · 50% al empezar y 50% al publicar.</p>
+        </div>
+        <div class="row">
+          <div class="l"><b>Mantenimiento</b><span class="n">$25.000<small>/mes</small></span></div>
+          <p class="d">Cambios de carta, precios, horarios y promos, y soporte.</p>
+        </div>
+        <div class="row opt">
+          <div class="l"><b>Opcional · Autogestión de la carta</b><span class="n">+$40.000</span></div>
+          <p class="d">Planilla de Google para cambiar gustos, precios y stock por tu cuenta.</p>
+        </div>
+        <p class="foot">Dominio .com.ar: $8.500/año, se paga directo a NIC Argentina. Hosting sin costo.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <img src="../qr-fuego-lento.png" alt="QR a la demo">
+    <div class="demo">
+      <p class="t">Probá la demo en tu celular</p>
+      <p>Escaneá el código o entrá a <span class="u">agusslo.github.io/fuego-lento</span></p>
+      <p class="note">Fuego Lento es una pizzería de ejemplo: carta, precios y horarios de muestra.</p>
+    </div>
+    <div class="me">
+      <p class="name">Agustín López</p>
+      <p class="role">Desarrollo web</p>
+      <p class="wa">WhatsApp <i></i></p>
+    </div>
+  </footer>
+</body>
+</html>
