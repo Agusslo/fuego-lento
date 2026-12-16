@@ -9,7 +9,7 @@ import { noise2, rng } from './noise.js';
 const BOX_H = 0.85, BOX_B = 0.4, BOX_T = 0.54; // alto y medio lado abajo y arriba
 const MAX_FRIES = 34;
 const COUNTS = [16, 24, 34]; // por tamaño, de chico a grande
-const SCALES = [0.9, 1, 1.1];
+const SCALES = [0.74, 0.82, 0.9]; // la caja es alta: así entra en el cuadro de la cámara
 const RED = new THREE.Color('#c8321f'), WHITE = new THREE.Color('#f4ead8');
 
 // Caja: un torno de muchos lados llevado a planta cuadrada, abierto arriba; rayas verticales con color por cara (bordes nítidos)
@@ -64,7 +64,7 @@ export async function build({ mat, step }) {
     fries.setMatrixAt(i, ZERO);
     fries.setColorAt(i, c.set('#f0b443').lerp(new THREE.Color('#c98325'), r() * 0.45));
     return {
-      x: rad * Math.cos(a), z: rad * Math.sin(a), y: 0.62 + r() * 0.28,
+      x: rad * Math.cos(a), z: rad * Math.sin(a), y: 0.58 + r() * 0.24,
       q: new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.8, r() * Math.PI, (r() - 0.5) * 0.8)),
     };
   });

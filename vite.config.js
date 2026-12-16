@@ -14,6 +14,7 @@ const LOCAL_HOST = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
 const isOwnPage = (req) => LOOPBACK.has(req.socket.remoteAddress) && req.headers['sec-fetch-site'] === 'same-origin' && LOCAL_HOST.test(req.headers.host ?? '');
 const MAX_BODY_BYTES = 12_000_000;
 const POSTER_COUNT = config.pizzas.length;
+const MODELS = config.carta.map((c) => c.modelo).filter(Boolean); // un poster por modelo 3D de la carta
 
 const isWebp = (buf) => buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
 const isPng = (buf) => buf.toString('hex', 0, 8) === '89504e470d0a1a0a';
@@ -34,7 +35,7 @@ function icoFromPng(png, size) {
 }
 
 // Solo en dev: recibe las imágenes que genera http://localhost:5173/?posters (posters-dev.js) y las guarda en public/:
-// un poster por pizza, favicon.ico, apple-touch-icon.png y share.jpg. Llegan todas en un pedido: escribir en
+// un poster por pizza y por modelo, favicon.ico, apple-touch-icon.png y share.jpg. Llegan todas en un pedido: escribir en
 // public/ puede recargar la página y cortaría una generación de a una.
 const posterWriter = {
   name: 'poster-writer',
@@ -55,19 +56,21 @@ const posterWriter = {
       let got = null;
       try {
         const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-        if (Array.isArray(body.posters) && body.posters.length === POSTER_COUNT) {
-          got = { posters: body.posters.map(b64), icon32: b64(body.icon32), icon180: b64(body.icon180), share: b64(body.share) };
+        const names = Object.keys(body.named ?? {});
+        if (Array.isArray(body.posters) && body.posters.length === POSTER_COUNT && names.length === MODELS.length && names.every((k) => MODELS.includes(k))) {
+          got = { posters: body.posters.map(b64), named: MODELS.map((k) => [k, b64(body.named[k])]), icon32: b64(body.icon32), icon180: b64(body.icon180), share: b64(body.share) };
         }
       } catch {
         got = null;
       }
-      if (!got || !got.posters.every(isWebp) || !isPng(got.icon32) || !isPng(got.icon180) || !isJpeg(got.share)) {
+      if (!got || !got.posters.every(isWebp) || !got.named.every(([, b]) => isWebp(b)) || !isPng(got.icon32) || !isPng(got.icon180) || !isJpeg(got.share)) {
         res.statusCode = 400;
-        return res.end(`se esperaban ${POSTER_COUNT} WebP, dos PNG y un JPEG`);
+        return res.end(`se esperaban ${POSTER_COUNT} WebP de pizzas, uno por modelo (${MODELS.join(', ')}), dos PNG y un JPEG`);
       }
       await mkdir('public/posters', { recursive: true });
       await Promise.all([
         ...got.posters.map((b, i) => writeFile(`public/posters/${i}.webp`, b)),
+        ...got.named.map(([k, b]) => writeFile(`public/posters/${k}.webp`, b)), // k viene de config.js, no del pedido
         writeFile('public/favicon.ico', icoFromPng(got.icon32, 32)),
         writeFile('public/apple-touch-icon.png', got.icon180),
         writeFile('public/share.jpg', got.share),

@@ -107,7 +107,7 @@ function sesame(mat) {
 
 export async function build({ mat, step }) {
   const group = new THREE.Group(), burger = new THREE.Group();
-  burger.scale.setScalar(1.15);
+  burger.scale.setScalar(1.02);
   group.add(burger);
   const pools = {};
   for (const [k, [make, look]] of Object.entries(LOOK)) {

@@ -1,6 +1,7 @@
 import config from './config.js';
 import { faviconSvg } from './render.js';
 import { POSTER_W, POSTER_H } from './stage.js';
+import { HERO, variants } from './menu.js';
 
 const toBase64 = (blob) => new Promise((res, rej) => {
   const r = new FileReader();
@@ -48,13 +49,19 @@ async function shareJpg(poster) {
   return canvasBlob(c, 'image/jpeg', 0.88);
 }
 
-// Solo en dev (http://localhost:5173/?posters): captura cada pizza entera y genera favicon.ico,
-// apple-touch-icon.png y share.jpg; vite.config.js los guarda en public/
+// Solo en dev (http://localhost:5173/?posters): captura cada pizza entera y cada modelo de la carta tal como aparece
+// al elegirlo (primer ítem con stock, sin aderezos ni extras), y genera favicon.ico, apple-touch-icon.png y share.jpg;
+// vite.config.js los guarda en public/
 export async function makePosters(three, pizzas, size) {
   await three.loaded;
-  const posters = [];
+  const posters = [], named = {};
   for (const p of pizzas) posters.push(await three.snapshot('pizza', { a: p, b: null, size }, POSTER_W, POSTER_H));
+  for (const { kind, cat } of HERO.filter((h) => h.cat)) {
+    const it = cat.items.find((x) => !x.sinStock) ?? cat.items[0];
+    named[kind] = await toBase64(await three.snapshot(kind, { cat, it, k: variants(cat, it)[0].k, qty: 1, aderezos: [], extras: [] }, POSTER_W, POSTER_H));
+  }
   const body = {
+    named,
     posters: await Promise.all(posters.map(toBase64)),
     icon32: await toBase64(await iconPng(32, false)),
     icon180: await toBase64(await iconPng(180, true)),
