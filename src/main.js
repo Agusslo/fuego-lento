@@ -58,7 +58,14 @@ if (hasWebGL2) {
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('posters')) import('./posters-dev.js').then((m) => m.makePosters(three, PIZZAS, SIZES[0]));
     // Ya en pantalla, el resto de los modelos se arma en momentos libres, en el orden del selector.
     // Pasar el mouse, tocar o enfocar una categoría la adelanta en la cola.
-    three.loaded.then(() => { reveal3d(); three.preloadAll(HERO.map((h) => h.kind)); });
+    // Precarga de las otras comidas con la primera señal de vida (mover el mouse, tocar, scrollear, tecla), antes que
+    // cualquier clic. No apenas carga: armar las cuatro son varios segundos de CPU en un celu y competirían con la carga.
+    const LIFE = ['pointermove', 'touchstart', 'scroll', 'wheel', 'keydown'];
+    const preload = () => { LIFE.forEach((ev) => removeEventListener(ev, preload)); three.preloadAll(HERO.map((h) => h.kind)); };
+    three.loaded.then(() => {
+      reveal3d();
+      LIFE.forEach((ev) => addEventListener(ev, preload, { passive: true }));
+    });
     const ahead = (e) => { const i = e.target.closest('label')?.querySelector('input')?.value; if (i != null) three.prioritize(HERO[+i].kind); };
     for (const ev of ['pointerover', 'pointerdown', 'focusin']) $('#pc').addEventListener(ev, ahead, { passive: true });
   }).catch((err) => console.error('Sin 3D: queda la foto', err));
