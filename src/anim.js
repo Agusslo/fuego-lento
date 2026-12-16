@@ -1,9 +1,10 @@
 // Caída con squash & stretch para todo lo que cae en el 3D: toppings, empanadas, capas, papas, sésamo.
 // Sin GSAP por pieza: el cuadro calcula la pose de cada una a partir de cuánto tiempo pasó.
 
-export const FALL = 0.42; // segundos que tarda en caer
+export const FALL = 0.28; // segundos que tarda en caer
 export const HEIGHT = 1.3; // desde dónde cae
-const SETTLE = 0.5; // segundos que dura el rebote del aplastado
+const SETTLE = 0.3; // segundos que dura el rebote del aplastado
+export const MAX_STAGGER = 0.35; // lo último de un producto empieza a caer a lo sumo a los 0,35 s
 
 /**
  * Pose de algo que cae: t = segundos desde que empezó (negativo: todavía no salió).
@@ -19,7 +20,7 @@ export function drop(t) {
   }
   const u = t - FALL;
   if (u > SETTLE) return REST; // también para t = Infinity (ya apoyado, sin animación)
-  const sy = 1 - 0.24 * Math.exp(-u * 9) * Math.cos(u * 20);
+  const sy = 1 - 0.24 * Math.exp(-u * 15) * Math.cos(u * 32);
   return { y: 0, sx: 1 / Math.sqrt(sy), sy, done: false };
 }
 export const DROP_END = FALL + SETTLE;
@@ -48,8 +49,9 @@ export function createPieces() {
       const keys = new Set(next.map(([k]) => k));
       const leaving = [...cur].filter(([k]) => !keys.has(k)).map(([, p]) => p);
       const entering = next.filter(([k]) => !cur.has(k)).map(([, p]) => p);
-      const first = Math.min(...entering.map((p) => p.delay));
-      entering.forEach((p) => { p.start = p.delay - first; });
+      const first = Math.min(...entering.map((p) => p.delay)), span = Math.max(0, ...entering.map((p) => p.delay)) - first;
+      const k = span > MAX_STAGGER ? MAX_STAGGER / span : 1; // todo el escalonado entra en MAX_STAGGER
+      entering.forEach((p) => { p.start = (p.delay - first) * k; });
       cur = new Map(next.map(([k, p]) => [k, cur.get(k) ?? p]));
       cur.forEach((p) => { if (!entering.includes(p)) p.start = STAY; });
       if (!animate) {

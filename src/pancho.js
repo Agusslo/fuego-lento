@@ -144,7 +144,7 @@ export async function build({ mat, phys, ao, step }) {
       draw(lift, sx, sy, k, age) {
         m.visible = k > 0;
         m.scale.set(largo, k, 1); // al irse se hunde en la salchicha
-        m.geometry.setDrawRange(0, Math.ceil((Math.min(1, age / 0.5) * n) / 6) * 6);
+        m.geometry.setDrawRange(0, Math.ceil((Math.min(1, age / 0.3) * n) / 6) * 6);
       },
     };
   };

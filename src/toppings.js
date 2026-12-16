@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { rng } from './noise.js';
-import { drop, DROP_END, HEIGHT } from './anim.js';
+import { drop, DROP_END, HEIGHT, MAX_STAGGER } from './anim.js';
 
 // Toppings de la pizza: un InstancedMesh por tipo (un solo dibujo para todas las aceitunas de las dos mitades).
 // Cada mitad usa su tramo de instancias; cambiar de gusto solo mueve matrices, nunca crea geometría.
 
-const STEP = 0.12; // un tipo de topping detrás del otro, como el pizzero
+const JITTER = 0.12; // dentro de un mismo tipo no caen todos juntos
 
 function hamGeometry() {
   const r = rng(11), pts = [];
@@ -50,6 +50,7 @@ const KINDS = {
   rucula: { n: 14, y: 0.03, free: true, tilt: 0.4, double: true, color: '#3e7a2a', rough: 0.55, make: leafGeometry },
 };
 const ORDER = Object.keys(KINDS); // orden en que caen
+const STEP = (MAX_STAGGER - JITTER) / (ORDER.length - 1); // un tipo de topping detrás del otro, como el pizzero
 
 /**
  * Lugares para los toppings en la mitad h (z < 0 la 0, z > 0 la 1), lejos de la línea del medio:
@@ -108,7 +109,7 @@ export function createToppings(mat, phys) {
         items.push({
           mesh: by[k], i: h * d.n + i,
           pos: new THREE.Vector3(x, top(x, z) + d.y, z), quat, s: 0.85 + 0.3 * r(),
-          delay: order * STEP + r() * 0.4,
+          delay: order * STEP + r() * JITTER,
         });
       }
     });
@@ -134,5 +135,5 @@ export function createToppings(mat, phys) {
     touched.clear();
   }
 
-  return { meshes: Object.values(by), clear, place, update, ALL: ORDER, END: (ORDER.length - 1) * STEP + 0.4 + DROP_END };
+  return { meshes: Object.values(by), clear, place, update, ALL: ORDER, END: MAX_STAGGER + DROP_END };
 }
