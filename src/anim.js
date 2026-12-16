@@ -26,7 +26,7 @@ export const DROP_END = FALL + SETTLE;
 const REST = Object.freeze({ y: 0, sx: 1, sy: 1, done: true });
 
 /** Cede el hilo principal hasta un momento libre (requestIdleCallback; si no está, setTimeout). */
-export const idle = () => new Promise((res) => (window.requestIdleCallback ? requestIdleCallback(() => res(), { timeout: 400 }) : setTimeout(res, 16)));
+export const idle = () => new Promise((res) => (window.requestIdleCallback ? requestIdleCallback(() => res(), { timeout: 50 }) : setTimeout(res, 16)));
 
 const OUT = 0.3; // segundos que tarda en irse lo que sale
 const STAY = -100; // una pieza que ya estaba apoyada

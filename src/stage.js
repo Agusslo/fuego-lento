@@ -2,9 +2,12 @@ import * as THREE from 'three';
 import gsap from 'gsap';
 import { idle } from './anim.js';
 
+// Cede el hilo (input y pintado pasan primero) sin esperar a que esté libre
+const yieldNow = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promise((res) => setTimeout(res, 0)));
+
 // El escenario 3D: renderer, luz de horno, tabla de madera, giro con inercia y el cambio de un producto a otro.
 // Cada producto (pizza, empanada, pancho, hamburguesa, papas) es un módulo aparte que se baja recién cuando hace
-// falta. Se arma de a pasos en momentos libres para no trabar la página (TBT bajo en celulares).
+// falta. Se arma de a pasos (cediendo el hilo entre uno y otro) para no trabar la página.
 
 export const POSTER_W = 1000;
 export const POSTER_H = 800; // aspecto 1,25: con el escenario más angosto la cámara se aleja (zoom)
@@ -178,9 +181,9 @@ export function createStage({ canvas, stage, motion, first }) {
 
   // Base: luz de ambiente y tabla, antes que cualquier producto (sus shaders se compilan ya con esa luz)
   const base = (async () => {
-    await idle();
+    await yieldNow();
     scene.add(ovenProbe());
-    await idle();
+    await yieldNow();
     spin.add(board());
     resize();
     await renderer.compileAsync(scene, cam); // la tabla y la luz: los productos se compilan aparte (load)
@@ -188,14 +191,20 @@ export function createStage({ canvas, stage, motion, first }) {
 
   // Mientras un producto entra o sale, la precarga espera: el armado de otro no le roba cuadros a la transición
   let moving = 0;
-  const calm = async (urgent) => { await idle(); while (!urgent() && moving) await idle(); };
+  // El que se está esperando (el primero o el que se tocó) no espera momentos libres: solo cede el hilo entre pasos
+  const calm = async (urgent) => {
+    if (urgent()) return yieldNow();
+    await idle();
+    while (!urgent() && moving) await idle();
+  };
 
   async function load(kind) {
     if (products[kind]) return products[kind];
     loading[kind] ??= (async () => {
       const urgent = () => want.kind === kind;
+      const modP = LOADERS[kind](); // se baja mientras se arma la base
       await base;
-      const mod = await LOADERS[kind]();
+      const mod = await modP;
       await calm(urgent);
       const k = kit(), p = await mod.build({ ...k, step: () => calm(urgent) });
       p.kind = kind;

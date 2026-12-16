@@ -109,4 +109,29 @@ const brand = {
   },
 };
 
-export default defineConfig({ plugins: [prerenderPage, posterWriter, brand] });
+// El 3D y el primer producto (la pizza) se piden con el HTML, en baja prioridad: el poster sigue primero, pero cuando
+// main.js los importa (después del primer pintado) ya están bajados. Con sus dependencias, sin el index.
+const PRELOAD_3D = ['src/stage.js', 'src/pizza.js'];
+let base = '/';
+const preload3d = {
+  name: 'preload-3d',
+  apply: 'build',
+  configResolved(c) { base = c.base; },
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, { bundle }) {
+      const chunks = Object.values(bundle).filter((c) => c.type === 'chunk');
+      const byId = new Map(chunks.map((c) => [c.fileName, c]));
+      const files = new Set();
+      const add = (c) => { if (!c || c.isEntry || files.has(c.fileName)) return; files.add(c.fileName); c.imports.forEach((f) => add(byId.get(f))); };
+      for (const id of PRELOAD_3D) {
+        const c = chunks.find((x) => x.facadeModuleId?.replaceAll('\\', '/').endsWith(id));
+        if (!c) throw new Error(`preload-3d: no está el chunk de ${id}`);
+        add(c);
+      }
+      return [...files].map((f) => ({ tag: 'link', attrs: { rel: 'modulepreload', href: base + f, fetchpriority: 'low' }, injectTo: 'head' }));
+    },
+  },
+};
+
+export default defineConfig({ plugins: [prerenderPage, posterWriter, brand, preload3d] });

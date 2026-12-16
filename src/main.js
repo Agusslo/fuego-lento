@@ -8,7 +8,6 @@ import { orderText, whatsappUrl } from './order.js';
 import { createTitle, flyToCart } from './effects.js';
 import { setupSmooth } from './smooth.js';
 import { setupMarquee } from './marquee.js';
-import { idle } from './anim.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -50,9 +49,11 @@ const itemOrder = () => {
   return { cat, it: cat.items[pick.it], k: pick.k, qty, aderezos: pick.ad.map((i) => cat.aderezos[i]), extras: pick.ex.map((i) => cat.extras[i]) };
 };
 const show3d = (animate) => three?.show(hero().kind, isPizza() ? pizzaOrder() : itemOrder(), animate && anim);
-// El 3D arranca en un momento libre después del primer pintado y se arma de a pasos (stage.js)
+// El 3D arranca apenas termina el primer pintado (doble rAF; stage.js y la pizza ya vienen pedidos con modulepreload)
+// y se arma de a pasos (stage.js)
+const painted = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
 if (hasWebGL2) {
-  idle().then(() => import('./stage.js')).then(({ createStage }) => {
+  painted().then(() => import('./stage.js')).then(({ createStage }) => {
     three = createStage({ canvas, stage, motion: anim, first: { kind: hero().kind, order: isPizza() ? pizzaOrder() : itemOrder() } });
     if (!three) return;
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('posters')) import('./posters-dev.js').then((m) => m.makePosters(three, PIZZAS, SIZES[0]));
