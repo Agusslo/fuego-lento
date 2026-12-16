@@ -142,9 +142,10 @@ const CUTS = {
 };
 const STRINGS = 5;
 
-export async function build({ mat, phys, planes, step }) {
+export async function build({ mat, phys, ao, planes, step }) {
   const group = new THREE.Group(), pie = new THREE.Group(); // group: entrada y salida (stage.js); pie: vista y tamaño
   group.add(pie);
+  pie.add(ao(R * 2.3, R * 2.3));
   const dough = new THREE.Mesh(doughGeometry(), mat({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide }));
   dough.castShadow = dough.receiveShadow = true;
   pie.add(dough);
