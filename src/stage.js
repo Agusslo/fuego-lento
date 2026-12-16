@@ -375,7 +375,7 @@ export function createStage({ canvas, stage, motion, first }) {
     cam.zoom = 1;
     cam.updateProjectionMatrix();
     draw();
-    const url = canvas.toDataURL('image/webp', 0.86); // sincrónico: el buffer se borra al cambiar de tamaño
+    const url = canvas.toDataURL('image/webp', 0.8); // sincrónico: el buffer se borra al cambiar de tamaño
     renderer.setPixelRatio(pr);
     cw = ch = 0;
     resize();
