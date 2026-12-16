@@ -17,6 +17,10 @@ const OFF = new THREE.Plane(new THREE.Vector3(0, 1, 0), 100); // plano de recort
 
 const LOADERS = {
   pizza: () => import('./pizza.js'),
+  empanada: () => import('./empanada.js'),
+  pancho: () => import('./pancho.js'),
+  hamburguesa: () => import('./burger.js'),
+  papas: () => import('./papas.js'),
 };
 export const KINDS = Object.keys(LOADERS);
 
@@ -281,7 +285,7 @@ export function createStage({ canvas, stage, motion, first }) {
       spin.rotation.y += IDLE_SPIN * dt * rest * rest;
       dirty = true;
     }
-    for (const p of Object.values(products)) if (p.group.visible && p.tick()) dirty = true;
+    for (const p of Object.values(products)) if (p.group.visible && p.tick(dt)) dirty = true;
     if (!dirty) return;
     dirty = false;
     draw();
