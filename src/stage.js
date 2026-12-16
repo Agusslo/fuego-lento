@@ -14,6 +14,8 @@ const SLOW_MS = 1000 / 45; // promedio de cuadro desde el que se baja la calidad
 const IDLE_SPIN = 0.12; // rad/s: gira sola como en una bandeja
 const FRICTION = 0.94; // inercia del giro con el dedo: cuánto conserva por cuadro de 60 fps
 const OFF = new THREE.Plane(new THREE.Vector3(0, 1, 0), 100); // plano de recorte que no corta nada
+// ?trace: marca (performance.mark 'fl:move') el primer cuadro dibujado con el cambio de producto en marcha. Solo para medir
+const TRACE = typeof location !== 'undefined' && /[?&]trace\b/.test(location.search);
 
 const LOADERS = {
   pizza: () => import('./pizza.js'),
@@ -41,6 +43,26 @@ function ovenProbe() {
     sh.coefficients.forEach((c, k) => c.addScalar(basis[k] * w));
   }
   return new THREE.LightProbe(sh, INTENSITY);
+}
+
+// Fundido sin transparencia: los fragmentos se descartan con un ruido de pantalla según la opacidad (screen-door).
+// El material sigue opaco (sin ordenar ni mezclar) y cambiar la opacidad no recompila nada: es un uniform.
+// Misma función para todos los materiales: three la usa como clave del programa, así se comparte.
+function ditherFade(shader) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if (opacity < 0.999 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= opacity) discard;`);
+}
+
+// Oclusión de contacto: un degradé radial oscuro, el mismo para todos los productos (cada uno lo escala a su base)
+function aoTexture() {
+  const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(0,0,0,.75)');
+  g.addColorStop(0.55, 'rgba(0,0,0,.4)');
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
 }
 
 // Tabla de madera: veta dibujada en un canvas, que gira con el producto
@@ -125,18 +147,27 @@ export function createStage({ canvas, stage, motion, first }) {
 
   // --- Productos: se bajan, se arman y se precalientan de a uno; `want` es el último pedido de show()
   const products = {}, loading = {};
-  let current = null, want = first, dirty = true, ready = false, onScreen = true;
+  let current = null, want = first, dirty = true, ready = false, onScreen = true, traceMove = false;
 
-  // Materiales de un producto: todos transparentes (así se funden al salir sin recompilar: el shader no cambia)
-  // y con dos planos de recorte propios (la pizza los usa para media y porción; los demás quedan sin cortar)
+  // Materiales de un producto: opacos, con fundido por dither (ditherFade) y dos planos de recorte propios
+  // (la pizza los usa para media y porción; los demás quedan sin cortar). phys: para brillos (clearcoat, sheen).
+  // ao(w, d): mancha de oclusión de contacto de w×d apoyada en la tabla.
+  const AO = aoTexture();
   const kit = () => {
     const planes = [OFF.clone(), OFF.clone()], materials = [];
-    const mat = (o) => {
-      const m = new THREE.MeshStandardMaterial({ transparent: true, clippingPlanes: planes, clipShadows: true, ...o });
-      materials.push(m);
+    const add = (m) => { m.onBeforeCompile = ditherFade; materials.push(m); return m; };
+    const mat = (o) => add(new THREE.MeshStandardMaterial({ clippingPlanes: planes, clipShadows: true, ...o }));
+    const phys = (o) => add(new THREE.MeshPhysicalMaterial({ clippingPlanes: planes, clipShadows: true, ...o }));
+    const aoMat = new THREE.MeshBasicMaterial({ map: AO, transparent: true, depthWrite: false, clippingPlanes: planes });
+    materials.push(aoMat);
+    const ao = (w, d = w) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), aoMat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = 0.002;
+      m.renderOrder = -1;
       return m;
     };
-    return { planes, materials, mat, step: idle, motion };
+    return { planes, materials, mat, phys, ao, step: idle, motion };
   };
 
   function draw() {
@@ -154,22 +185,30 @@ export function createStage({ canvas, stage, motion, first }) {
     resize();
   })();
 
+  // Mientras un producto entra o sale, la precarga espera: el armado de otro no le roba cuadros a la transición
+  let moving = 0;
+  const calm = async (urgent) => { await idle(); while (!urgent() && moving) await idle(); };
+
   async function load(kind) {
     if (products[kind]) return products[kind];
     loading[kind] ??= (async () => {
+      const urgent = () => want.kind === kind;
       await base;
       const mod = await LOADERS[kind]();
-      await idle();
-      const k = kit(), p = await mod.build(k);
+      await calm(urgent);
+      const k = kit(), p = await mod.build({ ...k, step: () => calm(urgent) });
+      p.kind = kind;
       p.materials = k.materials;
+      p.casters = [];
+      p.group.traverse((o) => { if (o.castShadow) p.casters.push(o); });
       p.group.visible = false;
       spin.add(p.group);
       // precalentado: todo a la vista, compilado en paralelo y un dibujo real con sombra antes de mostrarlo
-      await idle();
+      await calm(urgent);
       p.group.visible = true;
       p.warm?.(true);
       await renderer.compileAsync(scene, cam);
-      await idle();
+      await calm(urgent);
       const shown = current;
       if (shown && shown !== p) shown.group.visible = false;
       draw();
@@ -184,39 +223,65 @@ export function createStage({ canvas, stage, motion, first }) {
     return loading[kind];
   }
 
-  // Fundido: opacidad de todos los materiales del producto (son transparentes de entrada)
-  const fade = (p, o) => p.materials.forEach((m) => { m.opacity = o; });
+  // Fundido por dither (ver ditherFade); la sombra del que sale se apaga a mitad de camino
+  const fade = (p, o) => {
+    p.fadeV = o;
+    p.materials.forEach((m) => { m.opacity = o; });
+    p.casters.forEach((m) => { m.castShadow = o > 0.5; });
+  };
+  const park = (p) => { p.group.visible = false; p.group.scale.setScalar(1); p.group.rotation.y = 0; fade(p, 1); };
+  const busy = (tl) => { moving++; tl.eventCallback('onComplete', () => { moving--; tl.data?.(); }).eventCallback('onInterrupt', () => { moving--; }); return tl; };
 
-  /** Muestra un producto: el que estaba sale (escala, giro y fundido) y el nuevo entra con rebote suave. */
-  async function show(kind, order, animate = motion) {
-    want = { kind, order };
-    const p = await load(kind);
-    if (want.kind !== kind || !ready) return;
-    order = want.order;
-    if (p === current) { p.set(order, animate); dirty = true; return; }
-    const prev = current;
-    current = p;
-    if (prev) {
-      prev.tl?.kill();
-      if (!animate) { prev.group.visible = false; prev.group.scale.setScalar(1); prev.group.rotation.y = 0; fade(prev, 1); } else {
-        const o = { v: 1 };
-        prev.tl = gsap.timeline({ onUpdate: () => { dirty = true; }, onComplete: () => { prev.group.visible = false; prev.group.scale.setScalar(1); prev.group.rotation.y = 0; fade(prev, 1); } })
-          .to(prev.group.scale, { x: 0.55, y: 0.55, z: 0.55, duration: 0.34, ease: 'power2.in' }, 0)
-          .to(prev.group.rotation, { y: '+=1.1', duration: 0.34, ease: 'power2.in' }, 0)
-          .to(o, { v: 0, duration: 0.26, ease: 'none', onUpdate: () => fade(prev, o.v) }, 0.08);
-      }
-    }
+  // Sale el que está (0,25 s: se achica, gira y se funde) en el mismo cuadro del clic
+  function leave(p, animate) {
     p.tl?.kill();
+    if (!animate) { park(p); return; }
+    const o = { v: p.fadeV ?? 1 };
+    p.tl = busy(gsap.timeline({ onUpdate: () => { dirty = true; } })
+      .to(p.group.scale, { x: 0.6, y: 0.6, z: 0.6, duration: 0.25, ease: 'power2.in' }, 0)
+      .to(p.group.rotation, { y: '+=1.1', duration: 0.25, ease: 'power2.in' }, 0)
+      .to(o, { v: 0, duration: 0.2, ease: 'power1.in', onUpdate: () => fade(p, o.v) }, 0.05));
+    p.tl.data = () => park(p);
+  }
+  // Entra el nuevo (0,45 s: crece con un rebote suave y termina de girar), superpuesto con la salida
+  function enter(p, order, animate) {
+    p.tl?.kill();
+    const was = p.group.visible; // estaba saliendo y lo volvieron a elegir: sigue desde donde está
     p.group.visible = true;
     p.set(order, animate);
     if (!animate) { p.group.scale.setScalar(1); p.group.rotation.y = 0; fade(p, 1); dirty = true; return; }
-    const o = { v: 0 };
-    fade(p, 0);
-    p.tl = gsap.timeline({ delay: prev ? 0.22 : 0, onUpdate: () => { dirty = true; } })
-      .fromTo(p.group.scale, { x: 0.6, y: 0.6, z: 0.6 }, { x: 1, y: 1, z: 1, duration: 0.7, ease: 'back.out(1.5)' }, 0)
-      .fromTo(p.group.rotation, { y: -0.9 }, { y: 0, duration: 0.7, ease: 'power3.out' }, 0)
-      .to(o, { v: 1, duration: 0.25, ease: 'none', onUpdate: () => fade(p, o.v) }, 0);
+    const o = { v: was ? p.fadeV : 0 };
+    fade(p, o.v);
+    if (!was) { p.group.scale.setScalar(0.6); p.group.rotation.y = -0.9; }
+    p.tl = busy(gsap.timeline({ onUpdate: () => { dirty = true; } })
+      .to(p.group.scale, { x: 1, y: 1, z: 1, duration: 0.45, ease: 'back.out(1.4)' }, 0)
+      .to(p.group.rotation, { y: 0, duration: 0.45, ease: 'power3.out' }, 0)
+      .to(o, { v: 1, duration: 0.15, ease: 'none', onUpdate: () => fade(p, o.v) }, 0));
   }
+
+  /** Muestra un producto: el que estaba sale ya mismo y el nuevo entra superpuesto (o apenas termina de armarse). */
+  async function show(kind, order, animate = motion) {
+    want = { kind, order };
+    if (!ready) { load(kind); return; } // al terminar de arrancar se muestra `want`
+    if (current?.kind === kind) { current.set(order, animate); dirty = true; return; }
+    traceMove = TRACE;
+    if (current) { leave(current, animate); current = null; dirty = true; }
+    const p = await load(kind);
+    if (want.kind !== kind || current === p) return;
+    current = p;
+    enter(p, want.order, animate);
+  }
+
+  // Precarga en momentos libres, en el orden pedido; prioritize(kind) pasa uno al frente de la cola
+  let queue = [], pumping = false;
+  async function pump() {
+    if (pumping) return;
+    pumping = true;
+    while (queue.length) await load(queue.shift()).catch((err) => console.warn('No se pudo precargar', err));
+    pumping = false;
+  }
+  const preloadAll = (kinds) => { queue = kinds.filter((k) => !products[k]); pump(); };
+  const prioritize = (kind) => { if (products[kind] || loading[kind]) return; queue = [kind, ...queue.filter((k) => k !== kind)]; pump(); };
 
   // --- Encuadre: el canvas ocupa el escenario; si es más angosto que el poster, la cámara se aleja (zoom)
   let cw = 0, ch = 0;
@@ -291,6 +356,7 @@ export function createStage({ canvas, stage, motion, first }) {
     dirty = false;
     draw();
     quality.sample(dtMs);
+    if (traceMove) { traceMove = false; performance.mark('fl:move'); }
   });
 
   // Captura un producto entero y quieto a w×h px (solo la usa el generador de posters)
@@ -317,7 +383,7 @@ export function createStage({ canvas, stage, motion, first }) {
     return fetch(url).then((r) => r.blob());
   }
 
-  const api = { ready: false, show, nudge, snapshot, preload: load, loaded: null };
+  const api = { ready: false, show, nudge, snapshot, preload: load, preloadAll, prioritize, loaded: null };
   // Se arma en momentos libres: base, el primer producto y su precalentado, cada cosa en su turno
   api.loaded = (async () => {
     await load(first.kind);

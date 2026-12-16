@@ -50,17 +50,17 @@ const itemOrder = () => {
   return { cat, it: cat.items[pick.it], k: pick.k, qty, aderezos: pick.ad.map((i) => cat.aderezos[i]), extras: pick.ex.map((i) => cat.extras[i]) };
 };
 const show3d = (animate) => three?.show(hero().kind, isPizza() ? pizzaOrder() : itemOrder(), animate && anim);
-// Con el primer toque en la página se bajan y arman los otros modelos, de a uno y en momentos libres
-const preloadAll = () => HERO.reduce((p, h) => p.then(() => three?.preload(h.kind)), Promise.resolve()).catch((err) => console.warn('No se pudo precargar un modelo', err));
-addEventListener('pointerdown', preloadAll, { once: true });
-addEventListener('keydown', preloadAll, { once: true });
 // El 3D arranca en un momento libre después del primer pintado y se arma de a pasos (stage.js)
 if (hasWebGL2) {
   idle().then(() => import('./stage.js')).then(({ createStage }) => {
     three = createStage({ canvas, stage, motion: anim, first: { kind: hero().kind, order: isPizza() ? pizzaOrder() : itemOrder() } });
     if (!three) return;
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('posters')) import('./posters-dev.js').then((m) => m.makePosters(three, PIZZAS, SIZES[0]));
-    three.loaded.then(reveal3d);
+    // Ya en pantalla, el resto de los modelos se arma en momentos libres, en el orden del selector.
+    // Pasar el mouse, tocar o enfocar una categoría la adelanta en la cola.
+    three.loaded.then(() => { reveal3d(); three.preloadAll(HERO.map((h) => h.kind)); });
+    const ahead = (e) => { const i = e.target.closest('label')?.querySelector('input')?.value; if (i != null) three.prioritize(HERO[+i].kind); };
+    for (const ev of ['pointerover', 'pointerdown', 'focusin']) $('#pc').addEventListener(ev, ahead, { passive: true });
   }).catch((err) => console.error('Sin 3D: queda la foto', err));
 }
 $('#rotL').onclick = () => three?.nudge(-1);
