@@ -44,7 +44,7 @@ nav a.l:hover{text-decoration:underline;text-underline-offset:4px}
 .eyebrow{margin:0 0 14px;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ambar)}
 h1{font:italic 900 clamp(40px,4.2vw,72px)/.95 var(--serif);letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
 .copy h1 .w{display:inline-block;white-space:nowrap} /* las letras de una palabra no se separan */
-.copy h1.go .c{display:inline-block;animation:chIn .3s cubic-bezier(.34,1.56,.64,1) both}
+.copy h1.chars-in .c{display:inline-block;animation:chIn .3s cubic-bezier(.34,1.56,.64,1) both}
 @keyframes chIn{from{transform:translateY(70%);opacity:0}}
 .copy p.d{max-width:36ch;margin:0 0 18px;color:color-mix(in srgb,var(--crema) 85%,var(--carbon))}
 .tags{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;padding:0;list-style:none}

@@ -22,8 +22,8 @@ export function createTitle(el, motion) {
       el.setAttribute('aria-label', text);
       el.innerHTML = text.split(/\s+/).map((w) => `<span class="w" aria-hidden="true">${[...w].map((c) => `<span class="c" style="animation-delay:${(i++ * step).toFixed(3)}s">${esc(c)}</span>`).join('')}</span>`).join(' ');
     },
-    // Las letras recién puestas animan solas desde que el título tiene .go
-    reveal() { el.classList.add('go'); },
+    // Las letras recién puestas animan solas desde que el título tiene .chars-in
+    reveal() { el.classList.add('chars-in'); },
   };
 }
 
