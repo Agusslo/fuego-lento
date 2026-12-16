@@ -46,7 +46,7 @@ const KINDS = {
   jamon: { n: 7, y: 0.004, tilt: 0.1, color: '#da8f87', rough: 0.55, make: hamGeometry },
   morron: { n: 6, y: 0.008, color: '#c0261a', rough: 0.3, make: () => new THREE.TorusGeometry(0.13, 0.022, 6, 16, 1.7).rotateX(Math.PI / 2).scale(1, 0.5, 1) },
   cebolla: { n: 10, y: 0.006, color: '#efe1e4', rough: 0.3, make: () => new THREE.TorusGeometry(0.11, 0.013, 5, 20, 2.5).rotateX(Math.PI / 2).scale(1, 0.6, 1) },
-  aceitunas: { n: 4, y: 0.016, color: '#4b5a1d', rough: 0.22, make: () => new THREE.TorusGeometry(0.058, 0.03, 8, 16).rotateX(Math.PI / 2).scale(1, 0.75, 1) },
+  aceitunas: { n: 4, y: 0.016, color: '#3f4a18', rough: 0.25, coat: true, make: () => new THREE.TorusGeometry(0.058, 0.03, 8, 16).rotateX(Math.PI / 2).scale(1, 0.75, 1) },
   rucula: { n: 14, y: 0.03, free: true, tilt: 0.4, double: true, color: '#3e7a2a', rough: 0.55, make: leafGeometry },
 };
 const ORDER = Object.keys(KINDS); // orden en que caen
@@ -71,12 +71,13 @@ export function sampleHalf(h, maxR, seed) {
   return { fixed, random };
 }
 
-/** @param {(o: object) => THREE.Material} mat fábrica de materiales del producto (recorte y fundido) */
-export function createToppings(mat) {
+/** @param {(o: object) => THREE.Material} mat, phys: fábricas de materiales del producto (recorte y fundido); phys para brillo */
+export function createToppings(mat, phys) {
   const by = {}, ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   for (const k of ORDER) {
     const d = KINDS[k];
-    const m = new THREE.InstancedMesh(d.make(), mat({ color: d.color, roughness: d.rough, side: d.double ? THREE.DoubleSide : THREE.FrontSide }), d.n * 2);
+    const look = { color: d.color, roughness: d.rough, side: d.double ? THREE.DoubleSide : THREE.FrontSide };
+    const m = new THREE.InstancedMesh(d.make(), d.coat ? phys({ ...look, clearcoat: 1, clearcoatRoughness: 0.12 }) : mat(look), d.n * 2); // aceitunas: brillo de aceite
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.castShadow = m.receiveShadow = true;
     m.frustumCulled = false; // se mueven: el volumen de las instancias no se recalcula

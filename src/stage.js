@@ -351,7 +351,8 @@ export function createStage({ canvas, stage, motion, first }) {
       spin.rotation.y += IDLE_SPIN * dt * rest * rest;
       dirty = true;
     }
-    for (const p of Object.values(products)) if (p.group.visible && p.tick(dt)) dirty = true;
+    const turn = drag === null ? vel * f : vel; // giro de este cuadro (los hilos de queso se mecen con él)
+    for (const p of Object.values(products)) if (p.group.visible && p.tick(dt, turn)) dirty = true;
     if (!dirty) return;
     dirty = false;
     draw();

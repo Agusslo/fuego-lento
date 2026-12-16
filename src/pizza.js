@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import gsap from 'gsap';
 import { createToppings, sampleHalf } from './toppings.js';
-import { noise2, spots, wobble, ramp } from './noise.js';
+import { noise2, spots, wobble, ramp, rng } from './noise.js';
 
 // La pizza 3D, hecha toda con código (sin modelos ni texturas para bajar): masa con borde irregular, salsa,
 // queso derretido y toppings instanciados que caen. Cada mitad tiene su gusto. La pone en escena stage.js.
@@ -12,6 +12,30 @@ const SAUCE_R = R - 0.2;
 const HALF_ANGLE = Math.PI; // cada mitad: θ de h·π a (h+1)·π, con (x, z) = (r cos θ, −r sin θ)
 
 // --- Geometrías
+
+// Burbujas: centros al azar con radio y alto; bump(a, b) da cuánto levanta el punto (0 fuera de todas)
+function bubbles(n, seed, place) {
+  const r = rng(seed), list = Array.from({ length: n }, () => place(r));
+  return (a, b, wrap = 0) => {
+    let best = 0;
+    for (const q of list) {
+      let da = a - q.a;
+      if (wrap) da -= Math.round(da / wrap) * wrap;
+      const d2 = (da * da + (b - q.b) ** 2) / (q.r * q.r);
+      if (d2 < 1) best = Math.max(best, q.h * (1 - d2) ** 2);
+    }
+    return best;
+  };
+}
+// en el borde: (arco, alto) sobre la corteza
+const CRUST_BUMP = 0.03;
+const crustBubbles = bubbles(70, 21, (r) => ({ a: r() * Math.PI * 2 * R, b: 0.08 + r() * 0.12, r: 0.035 + r() * 0.05, h: CRUST_BUMP * (0.5 + r() * 0.5) }));
+// en el queso: (x, z), gratinadas arriba
+const CHEESE_BUMP = 0.022;
+const cheeseBubbles = bubbles(90, 33, (r) => {
+  const a = r() * Math.PI * 2, d = (R - 0.32) * Math.sqrt(r());
+  return { a: d * Math.cos(a), b: -d * Math.sin(a), r: 0.04 + r() * 0.07, h: CHEESE_BUMP * (0.45 + r() * 0.55) };
+});
 
 // Masa: perfil (radio, alto) girado, con el borde deformado según el ángulo y colores de horno por vértice
 function doughGeometry() {
@@ -31,11 +55,15 @@ function doughGeometry() {
     const k = 1 + wobble(th, 1) * Math.min(1, r / (R - 0.3)) ** 3;
     x *= k; z *= k;
     y += rim * (0.035 * Math.sin(5 * th + 0.7) + 0.02 * Math.sin(11 * th + 2.3) + 0.012 * noise2(x * 6, z * 6));
+    // ampollas de la corteza: empujan para afuera y arriba, con la punta tostada
+    const bump = rim > 0.3 && y > 0.05 ? crustBubbles(((th + Math.PI * 2) % (Math.PI * 2)) * R, y, Math.PI * 2 * R) : 0;
+    const out = 1 + (bump * 0.8) / Math.max(0.1, Math.hypot(x, z));
+    x *= out; z *= out; y += bump * 0.6;
     pos.setXYZ(i, x, y, z);
     // borde dorado con manchas de leña (más en lo alto), base enharinada
     const n = spots(x * 6 + y * 2, z * 6 - y * 2);
     if (y < 0.02) c.copy(flour).lerp(char, 0.55 * ramp(0.62, 0.8, n));
-    else if (rim > 0) c.copy(golden).lerp(deep, ramp(0.3, 0.75, noise2(x * 1.7, z * 1.7)) * 0.8).lerp(char, 0.9 * ramp(0.58, 0.7, n) * Math.min(1, y / 0.12));
+    else if (rim > 0) c.copy(golden).lerp(deep, ramp(0.3, 0.75, noise2(x * 1.7, z * 1.7)) * 0.8).lerp(char, Math.min(1, 0.9 * ramp(0.58, 0.7, n) * Math.min(1, y / 0.12) + 1.6 * bump / CRUST_BUMP * ramp(0.3, 0.8, bump / CRUST_BUMP)));
     else c.copy(inner);
     c.toArray(col, i * 3);
   }
@@ -65,15 +93,16 @@ function halfDisc(h, radius, rings, wob, top) {
   g.computeVertexNormals();
   return g;
 }
-const cheeseTop = (x, z, u) => 0.088 + 0.024 * noise2(x * 2.6 + 9, z * 2.6) - 0.022 * u ** 6;
+const cheeseTop = (x, z, u) => 0.088 + 0.024 * noise2(x * 2.6 + 9, z * 2.6) - 0.022 * u ** 6 + cheeseBubbles(x, z) * (1 - u ** 8);
 const onCheese = (x, z) => cheeseTop(x, z, Math.hypot(x, z) / CHEESE_R);
 function cheeseGeometry(h) {
-  const g = halfDisc(h, CHEESE_R, 48, 2.6, cheeseTop);
+  const g = halfDisc(h, CHEESE_R, 56, 3.6, cheeseTop); // borde más irregular: asoma la salsa
   const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
-  const cream = new THREE.Color('#f2cc72'), gold = new THREE.Color('#d48a36'), spot = new THREE.Color('#a3521b'), c = new THREE.Color();
+  const cream = new THREE.Color('#f2cc72'), gold = new THREE.Color('#d48a36'), spot = new THREE.Color('#a3521b'), burnt = new THREE.Color('#7a3a14'), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i), u = Math.hypot(x, z) / CHEESE_R;
-    c.copy(cream).lerp(gold, Math.min(1, 0.45 * ramp(0.45, 0.8, spots(x * 3, z * 3 + 4)) + u ** 5 * 0.7)).lerp(spot, 0.55 * ramp(0.58, 0.78, spots(x * 7, z * 7 + 2)));
+    const x = pos.getX(i), z = pos.getZ(i), u = Math.hypot(x, z) / CHEESE_R, b = cheeseBubbles(x, z) / CHEESE_BUMP;
+    c.copy(cream).lerp(gold, Math.min(1, 0.45 * ramp(0.45, 0.8, spots(x * 3, z * 3 + 4)) + u ** 5 * 0.7)).lerp(spot, 0.55 * ramp(0.58, 0.78, spots(x * 7, z * 7 + 2)))
+      .lerp(spot, 0.8 * ramp(0.15, 0.6, b)).lerp(burnt, 0.7 * ramp(0.65, 0.95, b)); // burbujas gratinadas: tostadas arriba
     c.toArray(col, i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -102,7 +131,18 @@ const VIEW = {
  * Arma la pizza de a pasos (cede el hilo entre geometrías pesadas). Orden: {a, b, size}, b = la otra mitad o null.
  * @param {{mat: (o: object) => THREE.Material, planes: THREE.Plane[], step: () => Promise<void>}} kit
  */
-export async function build({ mat, planes, step }) {
+// Hilos de queso que cuelgan del corte (media y porción): bordes en coordenadas de la pizza, con hacia dónde sale el queso
+const CUTS = {
+  entera: [],
+  media: [{ a: [-1.05, 0], b: [1.05, 0], out: [0, 1] }],
+  porcion: [-1, 1].map((sg) => {
+    const th = Math.PI / 2 + sg * SLICE, dx = Math.cos(th), dz = -Math.sin(th);
+    return { a: [dx * 0.25, dz * 0.25], b: [dx * (R - 0.3), dz * (R - 0.3)], out: [sg * Math.sin(th) * -1, sg * Math.cos(th) * -1] };
+  }),
+};
+const STRINGS = 5;
+
+export async function build({ mat, phys, planes, step }) {
   const group = new THREE.Group(), pie = new THREE.Group(); // group: entrada y salida (stage.js); pie: vista y tamaño
   group.add(pie);
   const dough = new THREE.Mesh(doughGeometry(), mat({ vertexColors: true, roughness: 0.82, side: THREE.DoubleSide }));
@@ -116,9 +156,53 @@ export async function build({ mat, planes, step }) {
   await step();
   cheese.push(layer(cheeseMat, cheeseGeometry(1)));
   await step();
-  const tops = createToppings(mat);
+  const tops = createToppings(mat, phys);
   tops.meshes.forEach((m) => pie.add(m));
   const spots = [0, 1].map((h) => sampleHalf(h, R - 0.4, h * 7 + 3));
+
+  // Hilos: tubos finitos que salen del borde del corte y bajan a la tabla; se mecen con el giro (resorte)
+  const strMat = mat({ color: '#f0c76c', roughness: 0.38, clippingPlanes: [] }), strings = new THREE.Group(), r = rng(5);
+  const pull = Array.from({ length: STRINGS * 2 }, (_, i) => {
+    const len = 0.05 + r() * 0.07, wob = (r() - 0.5) * 0.05;
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.09, -0.02), new THREE.Vector3(wob * 0.3, 0.08, len * 0.5), new THREE.Vector3(wob, 0.04, len * 0.9), new THREE.Vector3(wob * 0.6, 0.008, len)]);
+    const geo = new THREE.TubeGeometry(curve, 12, 0.013 + r() * 0.008, 6), pos = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+    for (let j = 0; j <= 12; j++) { // gruesa arriba, se estira en el medio y termina en gota
+      const t = j / 12, f = 1.5 - 1.1 * Math.sin(Math.PI * Math.min(1, t * 1.15)) + 1.2 * ramp(0.82, 1, t);
+      curve.getPointAt(t, c);
+      for (let k = 0; k <= 6; k++) { const q = j * 7 + k; v.fromBufferAttribute(pos, q).sub(c).multiplyScalar(f).add(c); pos.setXYZ(q, v.x, v.y, v.z); }
+    }
+    geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, strMat), pivot = new THREE.Group();
+    m.castShadow = true;
+    pivot.add(m);
+    strings.add(pivot);
+    return { pivot, t: (i % STRINGS + 0.2 + r() * 0.6) / STRINGS, a: 0, v: 0, k: 0.6 + r() * 0.8 };
+  });
+  strings.visible = false;
+  pie.add(strings);
+  const placeStrings = (cuts, on) => {
+    strings.visible = on && cuts.length > 0;
+    pull.forEach((s, i) => {
+      const c = cuts[Math.floor(i / STRINGS)];
+      s.pivot.visible = Boolean(c);
+      if (!c) return;
+      s.pivot.position.set(c.a[0] + (c.b[0] - c.a[0]) * s.t, 0, c.a[1] + (c.b[1] - c.a[1]) * s.t);
+      s.base = Math.atan2(c.out[0], c.out[1]);
+      s.pivot.rotation.y = s.base;
+    });
+  };
+  const swing = (dt, vel) => {
+    if (!strings.visible) return false;
+    let moving = false;
+    for (const s of pull) {
+      s.v += (-vel * 9 * s.k - s.a) * 60 * dt; // se atrasan al girar y vuelven con un rebote
+      s.v *= Math.exp(-7 * dt);
+      s.a += s.v * dt;
+      s.pivot.rotation.y = s.base + s.a;
+      moving ||= Math.abs(s.v) > 1e-3 || Math.abs(s.a) > 1e-3;
+    }
+    return moving;
+  };
 
   // --- Estado de cada mitad: el gusto que muestra y la animación en curso
   const halves = [0, 1].map(() => ({ pizza: null, items: [], mode: 'in', t: Infinity, tl: null }));
@@ -172,7 +256,7 @@ export async function build({ mat, planes, step }) {
   };
   function setView(size, animate) {
     const v = VIEW[size.vista], to = pieTarget(size);
-    const apply = () => { viewPlanes = v.planes; view = size.vista; pie.position.z = to.z; };
+    const apply = () => { viewPlanes = v.planes; view = size.vista; pie.position.z = to.z; placeStrings(CUTS[view], true); };
     viewTl?.kill();
     if (!animate) { apply(); pie.scale.setScalar(to.s); return; }
     if (size.vista === view) { viewTl = gsap.to(pie.scale, { x: to.s, y: to.s, z: to.s, duration: 0.6, ease: 'back.out(2)' }); return; }
@@ -189,9 +273,10 @@ export async function build({ mat, planes, step }) {
       setHalf(1, b ?? a, animate);
       setView(size, animate);
     },
-    /** Avanza las animaciones del cuadro; true si algo se movió. */
-    tick() {
-      if (!animating && !viewTl?.isActive()) return false;
+    /** Avanza las animaciones del cuadro (vel: giro de la tabla en rad por cuadro); true si algo se movió. */
+    tick(dt, vel = 0) {
+      const sw = swing(dt, vel);
+      if (!animating && !viewTl?.isActive()) return sw;
       halves.forEach((s) => tops.update(s.items, s.mode, s.t));
       return true;
     },
@@ -199,6 +284,7 @@ export async function build({ mat, planes, step }) {
     beforeDraw() { viewPlanes.forEach((p, i) => planes[i].copy(p).applyMatrix4(pie.matrixWorld)); },
     // precalentado: cada topping en cada mitad, queso y salsa a la vista; después vuelve a como estaba
     warm(on) {
+      placeStrings(on ? CUTS.porcion : CUTS[view], true);
       if (on) {
         sauce.concat(cheese).forEach((m) => { m.visible = true; });
         [0, 1].forEach((h) => { tops.update(tops.place(h, tops.ALL, spots[h], onCheese), 'in', Infinity); });
