@@ -43,7 +43,9 @@ nav a.l:hover{text-decoration:underline;text-underline-offset:4px}
 .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 340px;gap:24px;align-items:center;padding:0 max(5vw,16px) 40px;max-width:1440px;margin:0 auto;position:relative;z-index:2;min-height:min(640px,calc(100svh - 90px))}
 .eyebrow{margin:0 0 14px;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--ambar)}
 h1{font:italic 900 clamp(40px,4.2vw,72px)/.95 var(--serif);letter-spacing:-.02em;margin:0 0 16px;text-wrap:balance}
-.copy h1 div{white-space:nowrap} /* SplitText: las letras de una palabra no se separan */
+.copy h1 .w{display:inline-block;white-space:nowrap} /* las letras de una palabra no se separan */
+.copy h1.go .c{display:inline-block;animation:chIn .3s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes chIn{from{transform:translateY(70%);opacity:0}}
 .copy p.d{max-width:36ch;margin:0 0 18px;color:color-mix(in srgb,var(--crema) 85%,var(--carbon))}
 .tags{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px;padding:0;list-style:none}
 .tags li{border:1.5px solid color-mix(in srgb,var(--crema) 45%,transparent);border-radius:99px;padding:3px 12px;font-size:14px;font-weight:600}
@@ -104,7 +106,7 @@ legend small,.pills span small{font-weight:500;text-transform:none;letter-spacin
   nav a.l{display:none}nav{column-gap:10px;padding-block:12px}nav .bag{display:none} /* el pedido está en la barra de abajo */
   .wrap{grid-template-columns:minmax(0,1fr);gap:14px;padding-bottom:28px;min-height:0}
   .stage{order:-1;height:min(78vw,360px)}
-  .copy{text-align:center}.copy .tags{justify-content:center}.copy h1 div{white-space:nowrap} /* SplitText: las letras de una palabra no se separan */
+  .copy{text-align:center}.copy .tags{justify-content:center}
 .copy p.d{margin-inline:auto}
   h1{font-size:clamp(40px,12vw,56px)}
   .hero{background:radial-gradient(ellipse 90% 34% at 50% 24%,#5a220c 0%,#2a150c 50%,var(--carbon) 85%) var(--carbon)}
@@ -119,6 +121,7 @@ legend small,.pills span small{font-weight:500;text-transform:none;letter-spacin
 
 /* ---------- La carta ---------- */
 .band{padding:clamp(36px,5vw,80px) max(5vw,16px)}
+main>.band{content-visibility:auto;contain-intrinsic-size:auto 1200px} /* fuera de pantalla no se maqueta: el clic en el panel no rehace toda la página */
 .carta>*{max-width:1240px;margin-inline:auto}
 .carta-head h2,.local h2{font:italic 900 clamp(40px,5.4vw,76px)/.98 var(--serif);margin:0 0 10px;letter-spacing:-.02em;text-wrap:balance}
 .carta-head p{margin:0 0 22px;color:var(--muted);max-width:52ch}

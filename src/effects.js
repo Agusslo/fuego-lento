@@ -1,26 +1,29 @@
 import gsap from 'gsap';
-import { SplitText } from 'gsap/SplitText';
-
-gsap.registerPlugin(SplitText);
+import { esc } from './render.js';
 
 const visibleRect = (el) => {
   const r = el?.getBoundingClientRect();
   return r && r.width > 0 && r.bottom > 0 && r.top < innerHeight ? r : null;
 };
 
-/** Título partido en letras para el reveal; el lector de pantalla sigue leyendo la palabra entera. */
+const TITLE_STAGGER = 0.15; // s: la última letra arranca a lo sumo a los 0,15 s (más 0,3 s de animación)
+
+/**
+ * Título partido en letras para el reveal; el lector de pantalla lee el título entero (aria-label).
+ * Las letras entran con una animación CSS (transform y opacity): se arma sin medir nada ni leer estilos,
+ * así el texto cambia en el mismo cuadro del clic aunque el celu sea lento.
+ */
 export function createTitle(el, motion) {
-  let split = null;
   return {
     set(text) {
-      split?.revert();
-      el.textContent = text;
-      split = motion ? SplitText.create(el, { type: 'words,chars', aria: 'auto' }) : null;
+      if (!motion) { el.textContent = text; return; }
+      const chars = text.replace(/\s+/g, ''), step = Math.min(0.012, TITLE_STAGGER / Math.max(1, chars.length));
+      let i = 0;
+      el.setAttribute('aria-label', text);
+      el.innerHTML = text.split(/\s+/).map((w) => `<span class="w" aria-hidden="true">${[...w].map((c) => `<span class="c" style="animation-delay:${(i++ * step).toFixed(3)}s">${esc(c)}</span>`).join('')}</span>`).join(' ');
     },
-    reveal() {
-      if (!split) return gsap.timeline();
-      return gsap.from(split.chars, { yPercent: 70, opacity: 0, stagger: 0.022, duration: 0.5, ease: 'back.out(1.7)' });
-    },
+    // Las letras recién puestas animan solas desde que el título tiene .go
+    reveal() { el.classList.add('go'); },
   };
 }
 

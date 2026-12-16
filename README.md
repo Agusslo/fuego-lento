@@ -29,7 +29,7 @@ Demo: https://agusslo.github.io/fuego-lento/
 
 - **[Vite](https://vite.dev)**: dev server y build. Un plugin pre-renderiza en el HTML la primera pizza y toda la carta (`src/render.js`).
 - **[three.js](https://threejs.org)**: el escenario (`src/stage.js`) y un módulo por producto (`src/pizza.js`, `src/empanada.js`, `src/pancho.js`, `src/burger.js`, `src/papas.js`). No baja modelos, texturas ni HDRI: la luz de ambiente es una sonda de armónicos esféricos calculada en el navegador. El 3D arranca en un momento libre después del primer pintado y se arma de a pasos (`requestIdleCallback`).
-- **[GSAP](https://gsap.com)**: la caída de los toppings, el título letra por letra (SplitText) y la marquesina (ScrollTrigger).
+- **[GSAP](https://gsap.com)**: las transiciones del 3D, la caída de los toppings y la marquesina (ScrollTrigger). El título entra letra por letra con una animación CSS.
 - **[Lenis](https://lenis.darkroom.engineering)**: scroll suave con la rueda del mouse.
 
 Sin framework de UI. Mientras carga el 3D se ve una foto (WebP) de la pizza en la misma pose; si el navegador no tiene WebGL queda esa foto. Respeta `prefers-reduced-motion`: sin chispas, sin giro solo y sin animaciones.
