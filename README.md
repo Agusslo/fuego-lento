@@ -2,7 +2,7 @@
 
 Plantilla web para pizzerías y restaurantes de la costa. La demo es un local inventado: una pizzería a la piedra en Villa Gesell.
 
-El cliente arma su pizza en una pizza 3D hecha con código: elige el gusto (o mitad y mitad) y el tamaño, y los toppings caen sobre la masa. Suma empanadas, minutas, hamburguesas, postres y bebidas de la carta, y el pedido completo sale por WhatsApp.
+El cliente arma su pedido en 3D hecho con código: pizza (gusto o mitad y mitad, tamaño, los toppings caen sobre la masa), empanadas (sueltas o por docena, con el repulgue de cada gusto), panchos (aderezos y papas pay), hamburguesas (las capas se apilan) y papas fritas por tamaño. Suma minutas, postres y bebidas de la carta, y el pedido completo sale por WhatsApp.
 
 Demo: https://agusslo.github.io/fuego-lento/
 
@@ -17,17 +17,18 @@ Demo: https://agusslo.github.io/fuego-lento/
 ## Qué tiene
 
 - **Pizza 3D sin archivos**: masa con el borde irregular y manchas de horno, salsa, queso derretido y toppings (muzzarella gratinada, tomate, jamón, morrón, cebolla, aceitunas y rúcula) instanciados con `InstancedMesh`. Se gira con el dedo o el mouse (y con los botones, desde el teclado).
+- **Empanadas, panchos, hamburguesas y papas en 3D**: un selector arriba del panel cambia el modelo. Lo viejo sale girando y achicándose, lo nuevo entra con rebote; las piezas caen de a una con squash & stretch. Cada modelo se baja recién cuando se elige (o con el primer toque en la página, en momentos libres).
 - **Mitad y mitad**: cada mitad con su gusto y sus toppings. Se cobra la mitad más cara.
 - **Tamaños configurables**: grande, chica, media y porción; en 3D la media y la porción se ven cortadas.
 - **Carta por categorías** con precio, precio por docena y "sin stock".
-- **Pedido por WhatsApp**: ítems, aclaraciones, nombre, retiro / delivery (dirección y ubicación del celu) / comer en el local, horario, forma de pago, envío y total.
+- **Pedido por WhatsApp**: ítems, aclaraciones, nombre, retiro / delivery (dirección y botón "Compartir mi ubicación") / comer en el local, horario, forma de pago (con efectivo, "¿Con cuánto pagás?"), envío y total. Con el local cerrado, el carrito avisa cuándo abre y el mensaje dice "Pedido para cuando abran".
 - **Cartel "Abierto ahora / Cerrado · abre a las…"** con varios turnos por día, días cerrados y feriados, en la hora del local.
 - Precios, descripciones y stock desde una **Google Sheet** (opcional), botón **Cómo llegar**, datos para buscadores (JSON-LD `Restaurant`) e imagen al compartir el link.
 
 ## Stack
 
 - **[Vite](https://vite.dev)**: dev server y build. Un plugin pre-renderiza en el HTML la primera pizza y toda la carta (`src/render.js`).
-- **[three.js](https://threejs.org)**: la pizza (`src/pizza.js`, `src/toppings.js`). No baja modelos, texturas ni HDRI: la luz es un `RoomEnvironment` generado en el navegador.
+- **[three.js](https://threejs.org)**: el escenario (`src/stage.js`) y un módulo por producto (`src/pizza.js`, `src/empanada.js`, `src/pancho.js`, `src/burger.js`, `src/papas.js`). No baja modelos, texturas ni HDRI: la luz de ambiente es una sonda de armónicos esféricos calculada en el navegador. El 3D arranca en un momento libre después del primer pintado y se arma de a pasos (`requestIdleCallback`).
 - **[GSAP](https://gsap.com)**: la caída de los toppings, el título letra por letra (SplitText) y la marquesina (ScrollTrigger).
 - **[Lenis](https://lenis.darkroom.engineering)**: scroll suave con la rueda del mouse.
 
@@ -69,11 +70,11 @@ Todo lo del local está en [`src/config.js`](src/config.js); el resto del códig
 | `pedido` | Textos de retiro / delivery / comer en el local (vacío = esa opción no está), costo de `envio` y formas de pago. |
 | `tamanos` | Tamaños de pizza: `id` (el que usan los precios y la planilla), nombre, detalle, si se puede mitad y mitad, `vista` en 3D (`entera`, `media` o `porcion`) y `escala`. |
 | `pizzas` | Nombre, descripción, `precios` por tamaño (el que falta no se vende), `toppings` que se ven en 3D (`salsa`, `muzzarella`, `aceitunas`, `jamon`, `morron`, `cebolla`, `rucula`, `tomate`) y `sinStock`. |
-| `carta` | Categorías con sus ítems: nombre, descripción opcional, `precio`, `docena` (si se vende por docena) y `sinStock`. |
+| `carta` | Categorías con sus ítems: nombre, descripción opcional, `precio`, `docena` (si se vende por docena) y `sinStock`. Con `modelo` (`empanada`, `pancho`, `hamburguesa` o `papas`) la categoría se arma en 3D en el hero: `armar` (título del panel), `aderezos` (`nombre` y `color`, sin cargo), `extras` (`nombre`, `precio` y `capas` que suma en 3D) y `tamanos` (`id` y `nombre`; los ítems llevan `precios` por tamaño). Por ítem: empanadas `repulgue` (`trenza`, `pellizco` o `tenedor`) y `tono`; pancho `largo`; hamburguesa `capas` (`carne`, `queso`, `lechuga`, `tomate`, `cebolla`, `panceta`); papas `cheddar`. El detalle está comentado en `config.js`. |
 | `textos` | Bajada, marquesina, títulos y párrafos de la carta y del local, pie. |
 | `analytics` | GoatCounter o Cloudflare Web Analytics (gratis, sin cookies). Vacío = nada. |
 
-Después de cambiar pizzas, colores o logo, regenerá las imágenes: con `npm run dev` corriendo abrí http://localhost:5173/?posters y esperá a que la pestaña diga "Posters listos". Guarda en `public/` la foto de carga de cada pizza, `favicon.ico`, `apple-touch-icon.png` y `share.jpg`. `favicon.svg` y `site.webmanifest` salen solos de la config.
+Después de cambiar pizzas, colores o logo, regenerá las imágenes: con `npm run dev` corriendo abrí http://localhost:5173/?posters y esperá a que la pestaña diga "Posters listos". Guarda en `public/` la foto de carga de cada pizza y de cada modelo de la carta, `favicon.ico`, `apple-touch-icon.png` y `share.jpg`. `favicon.svg` y `site.webmanifest` salen solos de la config.
 
 ## Precios y stock desde una Google Sheet (opcional)
 
@@ -135,12 +136,18 @@ Los `.com.ar` se renuevan cada año en NIC Argentina, que avisa por mail antes d
 
 ```
 index.html          página (la primera pizza y la carta se pre-renderizan en el build)
-public/             posters WebP de cada pizza e íconos (los genera ?posters)
+public/             posters WebP de cada pizza y de cada modelo, e íconos (los genera ?posters)
 src/config.js       todo lo personalizable del local
-src/main.js         panel "Armá tu pizza", carta, carrito y pedido
-src/pizza.js        escena three.js: masa, salsa, queso, vistas y loop de render
+src/main.js         panel de armado (pizza y categorías), carta, carrito y pedido
+src/stage.js        escenario three.js: luz, tabla, giro con inercia, cambio de producto, carga de a pasos
+src/pizza.js        la pizza: masa, salsa, queso y vistas
 src/toppings.js     toppings instanciados y su caída
-src/menu.js         precios, mitad y mitad, carrito y planilla
+src/empanada.js     empanadas (hasta 12, tres repulgues)
+src/pancho.js       pancho, aderezos y papas pay
+src/burger.js       hamburguesa por capas y sésamo
+src/papas.js        caja de papas fritas y cheddar
+src/anim.js         caída con squash & stretch y piezas que entran y salen
+src/menu.js         precios, mitad y mitad, renglones del carrito y planilla
 src/render.js       marcado, meta tags, JSON-LD y favicon a partir de la config
 src/hours.js        abierto/cerrado con turnos y feriados
 src/order.js        el mensaje de WhatsApp
