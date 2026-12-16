@@ -28,6 +28,8 @@ const blister = (x, z) => {
 
 // Grano de harina: gris claro con motas blancas y algunas más oscuras; multiplica el color (por eso la base no es blanca)
 const FLOUR_BASE = 0.86;
+// Masa cruda (abajo, valles del repulgue) y tostada con huevo (arriba, crestas): multiplican el tono del gusto
+const PALE = new THREE.Color(1.04, 0.98, 0.9), TOAST = new THREE.Color(0.84, 0.6, 0.34), DEEP = new THREE.Color(0.55, 0.32, 0.15);
 function flourTexture() {
   const N = 128, cv = Object.assign(document.createElement('canvas'), { width: N, height: N }), x = cv.getContext('2d'), r = rng(4);
   const img = x.createImageData(N, N);
@@ -50,15 +52,18 @@ function bodyGeometry() {
     prof.push(new THREE.Vector2(R * Math.sin(a), 0.02 + H * Math.cos(a) ** 0.75));
   }
   const g = new THREE.LatheGeometry(prof, 128);
-  const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+  const pos = g.attributes.position, col = new Float32Array(pos.count * 3), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     const puff = 1 + 0.06 * (noise2(x * 5 + 3, z * 5) - 0.5), up = ramp(0.08, 0.2, y), b = blister(x, z) * up;
     pos.setXYZ(i, x, y * puff + b * 0.012, (z < 0 ? z * BACK : z) - (R * (1 - BACK)) / 2);
     // horneado: más tostado arriba y en manchas, más claro abajo; las ampollas doradas con el borde más tostado
     const top = y / (H + 0.02), blotch = Math.max(0, noise2(x * 7, z * 7 + 5) - 0.45) * 2;
-    const shade = (1.04 - 0.3 * top ** 1.5 - 0.3 * blotch * top + 0.2 * ramp(0.2, 1, b)) / FLOUR_BASE;
-    col.set([shade, shade, shade], i * 3);
+    // dorado: el tostado tiñe (no solo oscurece) y crece hacia arriba, en las manchas y en el borde de las ampollas
+    const toast = Math.min(1, 0.3 + 0.7 * top ** 1.2 + 0.6 * blotch * top - 0.25 * ramp(0.3, 1, b) + 0.35 * ramp(0.02, 0.25, b) * (1 - ramp(0.3, 1, b)));
+    const burnt = Math.min(1, 1.3 * blotch * top ** 0.8 + 0.25 * ramp(0.7, 1, top) * noise2(x * 13, z * 13));
+    c.copy(PALE).lerp(TOAST, toast).lerp(DEEP, burnt * 0.75).multiplyScalar(1 / FLOUR_BASE);
+    col.set([c.r, c.g, c.b], i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
@@ -69,7 +74,7 @@ function bodyGeometry() {
 // shape(t, a) da el radio relativo en el punto t (0 a 1 a lo largo) y el ángulo a de la sección (0 = hacia afuera).
 const ARC = 0.46 * Math.PI; // de un costado al otro, sin llegar al doblez
 function rimGeometry({ shape, r0, w, h, y, out }) {
-  const SEG = 260, RAD = 14, pos = [], idx = [], c = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3();
+  const SEG = 260, RAD = 14, pos = [], col = [], idx = [], c = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3(), cc = new THREE.Color();
   for (let i = 0; i <= SEG; i++) {
     const t = i / SEG, phi = -ARC + 2 * ARC * t, r = R * out, taper = Math.min(1, t / 0.05, (1 - t) / 0.05) ** 0.5;
     c.set(r * Math.sin(phi), y, r * Math.cos(phi) - (R * (1 - BACK)) / 2);
@@ -80,6 +85,10 @@ function rimGeometry({ shape, r0, w, h, y, out }) {
       const a = (k / RAD) * Math.PI * 2, f = shape(t, a) * r0 * taper;
       const [dn, db, dt] = [Math.cos(a) * f * w, Math.sin(a) * f * h, 0];
       pos.push(c.x + N.x * dn + B.x * db + T.x * dt, c.y + N.y * dn + Math.max(-y, B.y * db), c.z + N.z * dn + B.z * db + T.z * dt);
+      // las crestas del repulgue (más salidas) y lo de arriba se tuestan más que los valles y lo de abajo
+      const crest = ramp(0.75, 1.3, f / (r0 * Math.max(taper, 0.01))) * Math.max(0, Math.sin(a + 0.6));
+      cc.copy(PALE).lerp(TOAST, Math.min(1, 0.4 + 0.3 * Math.max(0, Math.sin(a)) + 0.3 * crest)).lerp(DEEP, 0.7 * crest ** 1.5);
+      col.push(cc.r, cc.g, cc.b);
     }
   }
   for (let i = 0; i < SEG; i++) for (let k = 0; k < RAD; k++) {
@@ -88,6 +97,7 @@ function rimGeometry({ shape, r0, w, h, y, out }) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
   if (g.attributes.normal.getY(Math.round(SEG / 2) * (RAD + 1) + Math.round(RAD / 4)) < 0) { // la parte de arriba mira arriba
@@ -129,7 +139,7 @@ export async function build({ mat, phys, ao, step }) {
   await step();
   const rims = {};
   for (const [k, d] of Object.entries(RIMS)) {
-    rims[k] = new THREE.InstancedMesh(rimGeometry(d), phys({ ...egg, roughness: 0.5 }), MAX);
+    rims[k] = new THREE.InstancedMesh(rimGeometry(d), phys({ ...egg, roughness: 0.5, vertexColors: true }), MAX);
     await step();
   }
   const shade = ao(1.7, 1.7);
@@ -158,7 +168,7 @@ export async function build({ mat, phys, ao, step }) {
         sc.set(s * sx * k, s * sy * k, s * sx * k);
         m4.compose(p, quat, sc);
         tint.set(tono);
-        rimTint.copy(tint).multiplyScalar(0.8);
+        rimTint.copy(tint);
         body.setMatrixAt(i, m4);
         body.setColorAt(i, tint);
         rim.setMatrixAt(i, m4);
