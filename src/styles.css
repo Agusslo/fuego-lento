@@ -188,6 +188,7 @@ legend{font-size:13px;font-weight:700;margin-bottom:6px;letter-spacing:.04em;tex
 .field input:focus-visible,.field textarea:focus-visible{outline:3px solid var(--brasa);outline-offset:1px}
 .deliv{display:flex;flex-direction:column;gap:10px}
 .deliv[hidden]{display:none}
+.closed{margin:0 0 16px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--ambar) 28%,var(--crema));border:1.5px solid color-mix(in srgb,var(--brasa) 45%,transparent);font-size:15px;font-weight:600;line-height:1.4}
 .geo{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
 .geo p{margin:0;font-size:14px;color:var(--muted)}
 .back{min-height:44px;border:0;background:none;text-decoration:underline;cursor:pointer;font-weight:600}

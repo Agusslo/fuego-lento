@@ -42,16 +42,17 @@ export function openStatus(rules, date, tz, closed = []) {
   return null;
 }
 
-/** Texto del cartel: "Abierto ahora" o "Cerrado · abre mañana a las 11 h". '' si nunca abre. */
-export function openLabel(st) {
-  if (!st) return '';
-  if (st.abierto) return 'Abierto ahora';
+/** Cuándo abre un local cerrado: "a las 20 h", "mañana a las 12 h", "el martes a las 12 h". */
+export function opensAt(st) {
   const h = +st.abre.slice(0, 2), m = st.abre.slice(3);
   const at = `${h === 1 ? 'a la' : 'a las'} ${h}${m === '00' ? '' : ':' + m} h`;
   const fmt = (o) => new Intl.DateTimeFormat('es', { ...o, timeZone: 'UTC' }).format(st.fecha);
   const when = st.dias === 0 ? '' : st.dias === 1 ? 'mañana ' : st.dias < 7 ? `el ${fmt({ weekday: 'long' })} ` : `el ${fmt({ day: 'numeric', month: 'long' })} `;
-  return `Cerrado · abre ${when}${at}`;
+  return when + at;
 }
+
+/** Texto del cartel: "Abierto ahora" o "Cerrado · abre mañana a las 11 h". '' si nunca abre. */
+export const openLabel = (st) => (!st ? '' : st.abierto ? 'Abierto ahora' : `Cerrado · abre ${opensAt(st)}`);
 
 // Tramos seguidos de meses, también los que cruzan el año: [12, 1, 2, 3] → [[12, 3]]
 function monthRuns(meses) {

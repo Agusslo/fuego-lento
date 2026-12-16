@@ -93,6 +93,7 @@
 
 <dialog id="cart" aria-labelledby="cartT" data-lenis-prevent>
   <div class="ch"><h2 id="cartT">Tu pedido</h2><button class="x" id="close" type="button" aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p class="closed" id="closedMsg" hidden></p>
   <div class="cstep" id="list">
     <ul id="items"></ul>
     <label class="field">Aclaraciones <small>(opcional)</small><textarea name="aclaraciones" form="order" rows="2" maxlength="300" placeholder="Bien cocida, sin aceitunas, cortada en 12…"></textarea></label>
@@ -105,11 +106,12 @@
     <fieldset><legend>Entrega</legend><div class="pills"><!--entregas--></div></fieldset>
     <div class="deliv" id="deliv" hidden>
       <label class="field">Dirección<input name="direccion" autocomplete="street-address" maxlength="120" placeholder="Calle, número, piso"></label>
-      <div class="geo"><button class="go" id="geo" type="button">Mandar mi ubicación</button><p id="geoMsg" aria-live="polite"><!--envio--></p></div>
+      <div class="geo"><button class="go" id="geo" type="button">Compartir mi ubicación</button><p id="geoMsg" aria-live="polite"><!--envio--></p></div>
       <input type="hidden" name="ubicacion">
     </div>
     <label class="field">Horario <small>(vacío = lo antes posible)</small><input name="hora" type="time"></label>
     <fieldset><legend>Forma de pago</legend><div class="pills"><!--pagos--></div></fieldset>
+    <label class="field" id="cash" hidden>¿Con cuánto pagás? <small>(opcional, para llevarte el vuelto)</small><input name="pagaCon" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="$ 20.000"></label>
     <div class="tot"><span>Total</span><b id="total2">$0</b></div>
     <button class="wa" id="wa" type="submit">Enviar pedido por WhatsApp</button>
     <button class="back" id="back" type="button">Volver al pedido</button>

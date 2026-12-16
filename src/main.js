@@ -2,7 +2,7 @@ import gsap from 'gsap';
 import config from './config.js';
 import { PIZZAS, SIZES, CATEGORIES, pizzaPrice, pizzaLine, addLine, subtotal, shipping, applySheet } from './menu.js';
 import { esc, money, tagsHtml, sizePills, cartaHtml } from './render.js';
-import { openStatus, openLabel } from './hours.js';
+import { openStatus, openLabel, opensAt } from './hours.js';
 import { loadSheet } from './sheet.js';
 import { orderText, whatsappUrl } from './order.js';
 import { createTitle, flyToCart } from './effects.js';
@@ -159,13 +159,14 @@ function showStep(form, focus = true) {
   order.hidden = !form;
   if (focus) (form ? order.elements.nombre : $('#toForm')).focus();
 }
-function syncDelivery() {
+function syncForm() {
   const on = Boolean(config.pedido.delivery) && order.elements.entrega.value === config.pedido.delivery;
   $('#deliv').hidden = !on;
   order.elements.direccion.required = on;
+  $('#cash').hidden = !/efectivo/i.test(order.elements.pago.value);
   renderCart();
 }
-order.addEventListener('change', syncDelivery);
+order.addEventListener('change', syncForm);
 $('#toForm').onclick = () => showStep(true);
 $('#back').onclick = () => showStep(false);
 // La ubicación del celu va como link de Google Maps (opcional; si el cliente no la da, alcanza la dirección)
@@ -181,10 +182,14 @@ $('#geo').onclick = () => {
 };
 order.addEventListener('submit', (e) => {
   e.preventDefault();
-  if (cart.length) window.open(whatsappUrl(orderText(cart, Object.fromEntries(new FormData(order)))), '_blank', 'noopener');
+  const cerrado = nowStatus()?.abierto === false;
+  if (cart.length) window.open(whatsappUrl(orderText(cart, { ...Object.fromEntries(new FormData(order)), cerrado })), '_blank', 'noopener');
 });
 // <dialog> modal: el foco queda adentro, Esc lo cierra y la página no se mueve detrás
 function openCart() {
+  const st = nowStatus(), msg = $('#closedMsg');
+  msg.hidden = st?.abierto !== false;
+  if (!msg.hidden) msg.textContent = `Estamos cerrados, abrimos ${opensAt(st)}. Podés dejar tu pedido para cuando abramos.`;
   renderCart();
   showStep(false, false);
   dialog.showModal();
@@ -196,8 +201,9 @@ $('#bagBtn').onclick = $('#mCart').onclick = openCart;
 $('#close').onclick = () => dialog.close();
 
 // --- Cartel "Abierto ahora / Cerrado · abre…" con los turnos de config.js, en la hora del local
+const nowStatus = () => openStatus(config.apertura, new Date(), config.zonaHoraria, config.cerrado);
 function paintOpen() {
-  const st = openStatus(config.apertura, new Date(), config.zonaHoraria, config.cerrado), text = openLabel(st);
+  const st = nowStatus(), text = openLabel(st);
   $$('.open').forEach((el) => {
     el.hidden = !text;
     el.classList.toggle('is-open', Boolean(st?.abierto));
@@ -217,5 +223,5 @@ if (config.cartaCsv) {
   }).catch((err) => console.warn('No se pudo leer la planilla: quedan los precios de config.js.', err));
 }
 
-syncDelivery();
+syncForm();
 title.set(PIZZAS[pick.a].nombre);

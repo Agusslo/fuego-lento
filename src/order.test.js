@@ -43,4 +43,10 @@ const pickup = orderText(cart, { nombre: 'A', entrega: config.pedido.retiro, dir
 assert.doesNotMatch(pickup, /Dirección|Ubicación|Envío/);
 assert.match(pickup, /Total: \$23\.600/);
 assert.doesNotMatch(orderText(cart, { entrega: config.pedido.delivery, ubicacion: 'javascript:alert(1)' }), /Ubicación/);
+// cerrado: va arriba; efectivo: con cuánto paga (solo el número, y solo con efectivo)
+const later = orderText(cart, { entrega: config.pedido.retiro, pago: 'Efectivo', pagaCon: '$ 30.000', cerrado: true });
+assert.equal(later.split('\n')[1], '*Pedido para cuando abran*');
+assert.match(later, /Pago: Efectivo \(paga con \$30\.000\)$/);
+assert.doesNotMatch(orderText(cart, { pago: 'Transferencia', pagaCon: '30000' }), /paga con|cuando abran/);
+assert.doesNotMatch(orderText(cart, { pago: 'Efectivo', pagaCon: 'mucho' }), /paga con/);
 console.log('order ok');
