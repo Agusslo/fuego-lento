@@ -147,7 +147,7 @@ export function createStage({ canvas, stage, motion, first }) {
 
   // --- Productos: se bajan, se arman y se precalientan de a uno; `want` es el último pedido de show()
   const products = {}, loading = {};
-  let current = null, want = first, dirty = true, ready = false, onScreen = true, traceMove = false;
+  let current = null, want = first, dirty = true, ready = false, onScreen = true, traceMove = false, traceStill = false;
 
   // Materiales de un producto: opacos, con fundido por dither (ditherFade) y dos planos de recorte propios
   // (la pizza los usa para media y porción; los demás quedan sin cortar). phys: para brillos (clearcoat, sheen).
@@ -264,7 +264,7 @@ export function createStage({ canvas, stage, motion, first }) {
     want = { kind, order };
     if (!ready) { load(kind); return; } // al terminar de arrancar se muestra `want`
     if (current?.kind === kind) { current.set(order, animate); dirty = true; return; }
-    traceMove = TRACE;
+    traceMove = traceStill = TRACE;
     if (current) { leave(current, animate); current = null; dirty = true; }
     const p = await load(kind);
     if (want.kind !== kind || current === p) return;
@@ -352,7 +352,9 @@ export function createStage({ canvas, stage, motion, first }) {
       dirty = true;
     }
     const turn = drag === null ? vel * f : vel; // giro de este cuadro (los hilos de queso se mecen con él)
-    for (const p of Object.values(products)) if (p.group.visible && p.tick(dt, turn)) dirty = true;
+    let busyNow = moving > 0;
+    for (const p of Object.values(products)) if (p.group.visible && p.tick(dt, turn)) { dirty = true; busyNow = true; }
+    if (traceStill && current && !busyNow) { traceStill = false; performance.mark('fl:still'); } // ?trace: el producto nuevo quedó quieto
     if (!dirty) return;
     dirty = false;
     draw();
