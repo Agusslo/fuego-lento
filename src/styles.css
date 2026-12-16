@@ -82,7 +82,14 @@ legend{font-size:13px;font-weight:700;margin-bottom:6px;letter-spacing:.04em;tex
 .sizes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .sizes span{flex-direction:column;justify-content:center;border-radius:14px;padding:6px 4px;line-height:1.15;text-align:center}
 .sizes small{font-size:12px;font-weight:500}
+#pk{grid-template-columns:repeat(3,minmax(0,1fr))}
+legend small,.pills span small{font-weight:500;text-transform:none;letter-spacing:0}
+.pills span small{margin-left:4px}
+/* qué se arma: pizza, empanadas, panchos… (cambia el modelo 3D) */
+.kinds{padding-bottom:12px;border-bottom:1px solid color-mix(in srgb,var(--carbon) 15%,transparent)}
+.kinds .pills span{padding:6px 12px;font-size:13px}
 .switch{display:inline-flex;cursor:pointer}
+.switch[hidden]{display:none}
 .switch span{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;min-height:44px}
 .switch span::before{content:"";width:40px;height:24px;border-radius:99px;background:color-mix(in srgb,var(--carbon) 25%,transparent);box-shadow:inset 3px 0 0 6px var(--crema);transition:box-shadow .2s,background-color .2s;flex:none}
 .switch input:checked+span::before{background:var(--brasa);box-shadow:inset 19px 0 0 3px var(--brasa),inset 19px 0 0 6px var(--crema)}

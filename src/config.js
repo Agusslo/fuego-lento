@@ -108,16 +108,63 @@ export default {
   ],
 
   // El resto de la carta, por categorías (el orden de acá es el de la página). Cada ítem: nombre, descripcion
-  // (opcional), precio y, si se vende así, docena (precio de la docena). sinStock: true = se ve pero no se pide
+  // (opcional), precio y, si se vende así, docena (precio de la docena). sinStock: true = se ve pero no se pide.
+  //
+  // Una categoría con `modelo` se arma en 3D en el hero, al lado de la pizza (el selector de arriba del panel):
+  //   modelo: 'empanada' | 'pancho' | 'hamburguesa' | 'papas'. armar: el título del panel.
+  //   aderezos: [{ nombre, color }] sin cargo, se eligen varios (el color es el de la línea en 3D).
+  //   extras: [{ nombre, precio, capas }] con cargo; capas: lo que suma en 3D (ver abajo).
+  //   tamanos: [{ id, nombre }]: los ítems llevan precios: { id: precio } en vez de precio (como las pizzas).
+  // Lo que cada modelo sabe dibujar, en cada ítem:
+  //   empanada: repulgue 'trenza' | 'pellizco' | 'tenedor' y tono (color de la masa, '#rrggbb'): así se distingue el gusto.
+  //   pancho: largo (1 = normal, hasta 1,4). Capa de extra: 'papaspay'.
+  //   hamburguesa: capas de 'carne', 'queso', 'lechuga', 'tomate', 'cebolla', 'panceta' (se apilan en ese orden de abajo arriba).
+  //   papas: cheddar: true. La cantidad de papas en 3D crece con el tamaño.
   carta: [
     {
       categoria: 'Empanadas',
       nota: 'Al horno de barro. La docena sale más barata.',
+      modelo: 'empanada',
+      armar: 'Elegí tus empanadas',
       items: [
-        { nombre: 'Carne cortada a cuchillo', descripcion: 'Con huevo, aceituna y comino.', precio: 1600, docena: 17000 },
-        { nombre: 'Jamón y queso', precio: 1500, docena: 16000 },
-        { nombre: 'Humita', descripcion: 'Choclo cremoso con zapallo.', precio: 1500, docena: 16000 },
-        { nombre: 'Caprese', descripcion: 'Tomate, muzzarella y albahaca.', precio: 1500, docena: 16000, sinStock: true },
+        { nombre: 'Carne cortada a cuchillo', descripcion: 'Con huevo, aceituna y comino.', precio: 1600, docena: 17000, repulgue: 'trenza', tono: '#d6a35f' },
+        { nombre: 'Jamón y queso', descripcion: 'Jamón cocido y muzzarella que se estira.', precio: 1500, docena: 16000, repulgue: 'tenedor', tono: '#e0b26a' },
+        { nombre: 'Humita', descripcion: 'Choclo cremoso con zapallo.', precio: 1500, docena: 16000, repulgue: 'pellizco', tono: '#e8c47c' },
+        { nombre: 'Caprese', descripcion: 'Tomate, muzzarella y albahaca.', precio: 1500, docena: 16000, repulgue: 'pellizco', tono: '#dcab66', sinStock: true },
+      ],
+    },
+    {
+      categoria: 'Panchos',
+      nota: 'Pan de viena tostado en la plancha.',
+      modelo: 'pancho',
+      armar: 'Armá tu pancho',
+      aderezos: [{ nombre: 'Mostaza', color: '#d9a21b' }, { nombre: 'Ketchup', color: '#b3261e' }, { nombre: 'Mayonesa', color: '#efe3b8' }],
+      extras: [{ nombre: 'Papas pay', precio: 800, capas: ['papaspay'] }],
+      items: [
+        { nombre: 'Pancho clásico', descripcion: 'Salchicha de viena en pan tostado.', precio: 3500 },
+        { nombre: 'Super pancho', descripcion: 'Salchicha alemana larga, para dos manos.', precio: 4800, largo: 1.3 },
+      ],
+    },
+    {
+      categoria: 'Hamburguesas',
+      nota: 'Carne picada en el día, pan con sésamo.',
+      modelo: 'hamburguesa',
+      armar: 'Armá tu hamburguesa',
+      extras: [{ nombre: 'Doble carne', precio: 3500, capas: ['carne', 'queso'] }, { nombre: 'Panceta', precio: 1500, capas: ['panceta'] }],
+      items: [
+        { nombre: 'Clásica', descripcion: 'Carne, cheddar, lechuga y tomate.', precio: 11500, capas: ['carne', 'queso', 'lechuga', 'tomate'] },
+        { nombre: 'Del horno', descripcion: 'Provoleta, cebolla caramelizada y panceta crocante.', precio: 13500, capas: ['carne', 'queso', 'cebolla', 'panceta'] },
+      ],
+    },
+    {
+      categoria: 'Papas',
+      nota: 'Cortadas en el día, en caja de cartón.',
+      modelo: 'papas',
+      armar: 'Pedí tus papas',
+      tamanos: [{ id: 'chica', nombre: 'Chica' }, { id: 'mediana', nombre: 'Mediana' }, { id: 'grande', nombre: 'Grande' }],
+      items: [
+        { nombre: 'Papas fritas', descripcion: 'Doradas, con sal gruesa.', precios: { chica: 3500, mediana: 5000, grande: 6500 } },
+        { nombre: 'Papas con cheddar', descripcion: 'Con cheddar fundido por encima.', precios: { chica: 4800, mediana: 6500, grande: 8000 }, cheddar: true },
       ],
     },
     {
@@ -126,13 +173,6 @@ export default {
         { nombre: 'Milanesa napolitana con fritas', descripcion: 'De nalga, para dos si tenés poca hambre.', precio: 16500 },
         { nombre: 'Tortilla de papas', descripcion: 'Babé o cocida, avisá en las aclaraciones.', precio: 9500 },
         { nombre: 'Fainá', descripcion: 'Para ponerle arriba a la porción.', precio: 1200 },
-      ],
-    },
-    {
-      categoria: 'Hamburguesas',
-      items: [
-        { nombre: 'Clásica', descripcion: 'Doble carne, cheddar, lechuga y tomate. Con papas.', precio: 12500 },
-        { nombre: 'Del horno', descripcion: 'Provoleta, cebolla caramelizada y morrón asado. Con papas.', precio: 14000 },
       ],
     },
     {

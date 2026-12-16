@@ -1,4 +1,4 @@
-import { TOPPINGS, VIEWS } from './menu.js';
+import { TOPPINGS, VIEWS, REPULGUES, CAPAS } from './menu.js';
 import { DAY_KEYS } from './hours.js';
 
 // Revisa config.js antes de levantar o construir el sitio (vite.config.js): devuelve la lista de problemas en castellano
@@ -64,9 +64,29 @@ export function checkConfig(c) {
   });
   need(Array.isArray(c.carta), 'carta tiene que ser una lista de categorías (puede ser [])');
   list(c.carta).forEach((cat, ci) => {
-    need(isText(cat.categoria) && Array.isArray(cat.items) && cat.items.length > 0, `carta[${ci}]: categoria e items`);
-    list(cat.items).forEach((it, i) => need(isText(it.nombre) && isPrice(it.precio) && (it.docena === undefined || isPrice(it.docena)),
-      `carta[${ci}].items[${i}]${it?.nombre ? ` (${it.nombre})` : ''}: nombre y precio (y docena, si va, también en números)`));
+    const w = `carta[${ci}]${cat?.categoria ? ` (${cat.categoria})` : ''}`;
+    need(isText(cat.categoria) && Array.isArray(cat.items) && cat.items.length > 0, `${w}: categoria e items`);
+    const sizes = cat.tamanos === undefined ? null : list(cat.tamanos).map((s) => s.id);
+    if (sizes) need(sizes.length > 0 && list(cat.tamanos).every((s, i) => /^[a-z]+$/.test(s.id ?? '') && sizes.indexOf(s.id) === i && isText(s.nombre)), `${w}.tamanos: cada uno con id (minúsculas, sin repetir) y nombre`);
+    list(cat.items).forEach((it, i) => {
+      const wi = `${w}.items[${i}]${it?.nombre ? ` (${it.nombre})` : ''}`;
+      if (sizes) need(isText(it.nombre) && Object.entries(it.precios ?? {}).length > 0 && Object.entries(it.precios ?? {}).every(([k, v]) => sizes.includes(k) && isPrice(v)), `${wi}: nombre y precios por tamaño (${sizes.join(', ')})`);
+      else need(isText(it.nombre) && isPrice(it.precio) && (it.docena === undefined || isPrice(it.docena)), `${wi}: nombre y precio (y docena, si va, también en números)`);
+    });
+    if (cat.modelo === undefined) return;
+    const capas = CAPAS[cat.modelo];
+    need(Boolean(capas), `${w}.modelo: uno de ${Object.keys(CAPAS).join(', ')}`);
+    need(isText(cat.armar), `${w}: falta armar (el título del panel, ej. 'Armá tu pancho')`);
+    need(cat.aderezos === undefined || list(cat.aderezos).every((a) => isText(a.nombre) && HEX.test(a.color ?? '')), `${w}.aderezos: cada uno con nombre y color tipo #a1b2c3`);
+    need(cat.extras === undefined || list(cat.extras).every((e) => isText(e.nombre) && isPrice(e.precio) && list(e.capas).every((k) => capas?.includes(k))), `${w}.extras: cada uno con nombre, precio y capas de: ${(capas ?? []).join(', ') || 'ninguna'}`);
+    list(cat.items).forEach((it, i) => {
+      const wi = `${w}.items[${i}]${it?.nombre ? ` (${it.nombre})` : ''}`;
+      if (cat.modelo === 'empanada') need(REPULGUES.includes(it.repulgue) && HEX.test(it.tono ?? ''), `${wi}: repulgue (${REPULGUES.join(', ')}) y tono tipo #a1b2c3`);
+      if (cat.modelo === 'hamburguesa') need(Array.isArray(it.capas) && it.capas.length > 0 && it.capas.every((k) => capas.includes(k)), `${wi}: capas de: ${capas.join(', ')}`);
+      if (cat.modelo === 'pancho') need(it.largo === undefined || (it.largo >= 1 && it.largo <= 1.4), `${wi}: largo entre 1 y 1,4`);
+    });
   });
+  const models = list(c.carta).map((cat) => cat.modelo).filter(Boolean);
+  need(new Set(models).size === models.length, 'carta: cada modelo 3D en una sola categoría');
   return errs;
 }

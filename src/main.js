@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import config from './config.js';
-import { PIZZAS, SIZES, CATEGORIES, pizzaPrice, pizzaLine, addLine, subtotal, shipping, applySheet } from './menu.js';
-import { esc, money, tagsHtml, sizePills, cartaHtml } from './render.js';
+import { PIZZAS, SIZES, CATEGORIES, HERO, pizzaPrice, pizzaLine, itemLine, variants, addLine, subtotal, shipping, applySheet } from './menu.js';
+import { esc, money, tagsHtml, tagList, sizePills, cartaHtml, builderHtml, variantPills, CAPA_NAMES } from './render.js';
 import { openStatus, openLabel, opensAt } from './hours.js';
 import { loadSheet } from './sheet.js';
 import { orderText, whatsappUrl } from './order.js';
@@ -22,10 +22,14 @@ const title = createTitle($('#name'), anim);
 const lenis = setupSmooth(anim);
 $$('.marquee').forEach((el) => setupMarquee(el, anim));
 
-const posterUrl = (i) => `${import.meta.env.BASE_URL}posters/${i}.webp`;
 let three = null, qty = 1, cart = [];
-// El pedido que se está armando: índices de las pizzas de cada mitad y del tamaño
-const pick = { a: 0, b: 1, half: false, size: +$('[name=size]:checked').value };
+// El pedido que se está armando. cat: qué se arma (HERO: la pizza o una categoría con 3D).
+// Pizza: índices de cada mitad y del tamaño. Resto: ítem, forma (k: 'u', 'd' o tamaño), aderezos y extras elegidos
+const pick = { cat: 0, a: 0, b: 1, half: false, size: +$('[name=size]:checked').value, it: 0, k: 'u', ad: [], ex: [] };
+const hero = () => HERO[pick.cat];
+const isPizza = () => hero().kind === 'pizza';
+// foto de carga: una por pizza y una por modelo (la del primer ítem); la usa también la animación al carrito
+const posterUrl = () => `${import.meta.env.BASE_URL}posters/${isPizza() ? pick.a : hero().kind}.webp`;
 
 // --- 3D: se pide después del primer pintado; hasta que está listo se ve el poster (ya viene en el HTML)
 function reveal3d() {
@@ -40,11 +44,20 @@ const hasWebGL2 = (() => {
 })();
 const sizeOf = () => SIZES[pick.size];
 const pizzaOrder = () => ({ a: PIZZAS[pick.a], b: pick.half ? PIZZAS[pick.b] : null, size: sizeOf() });
-const show3d = (animate) => three?.show('pizza', pizzaOrder(), animate && anim);
+// Lo que se está armando de la carta: lo mismo que va al carrito y lo que dibuja su modelo 3D
+const itemOrder = () => {
+  const cat = hero().cat;
+  return { cat, it: cat.items[pick.it], k: pick.k, qty, aderezos: pick.ad.map((i) => cat.aderezos[i]), extras: pick.ex.map((i) => cat.extras[i]) };
+};
+const show3d = (animate) => three?.show(hero().kind, isPizza() ? pizzaOrder() : itemOrder(), animate && anim);
+// Con el primer toque en la página se bajan y arman los otros modelos, de a uno y en momentos libres
+const preloadAll = () => HERO.reduce((p, h) => p.then(() => three?.preload(h.kind)), Promise.resolve()).catch((err) => console.warn('No se pudo precargar un modelo', err));
+addEventListener('pointerdown', preloadAll, { once: true });
+addEventListener('keydown', preloadAll, { once: true });
 // El 3D arranca en un momento libre después del primer pintado y se arma de a pasos (stage.js)
 if (hasWebGL2) {
   idle().then(() => import('./stage.js')).then(({ createStage }) => {
-    three = createStage({ canvas, stage, motion: anim, first: { kind: 'pizza', order: pizzaOrder() } });
+    three = createStage({ canvas, stage, motion: anim, first: { kind: hero().kind, order: isPizza() ? pizzaOrder() : itemOrder() } });
     if (!three) return;
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('posters')) import('./posters-dev.js').then((m) => m.makePosters(three, PIZZAS, SIZES[0]));
     three.loaded.then(reveal3d);
@@ -53,25 +66,44 @@ if (hasWebGL2) {
 $('#rotL').onclick = () => three?.nudge(-1);
 $('#rotR').onclick = () => three?.nudge(1);
 
-// --- Panel "Armá tu pizza"
-const price = () => pizzaPrice(PIZZAS[pick.a], pick.half ? PIZZAS[pick.b] : null, sizeOf().id);
+// --- Panel "Armá tu pizza" (o empanadas, pancho…)
+const line = () => (isPizza() ? pizzaLine(PIZZAS[pick.a], pick.half ? PIZZAS[pick.b] : null, sizeOf()) : itemLine(hero().cat, itemOrder().it, itemOrder()));
+const price = () => line().p;
 const sizeOk = (i) => Boolean(pizzaPrice(PIZZAS[pick.a], pick.half ? PIZZAS[pick.b] : null, SIZES[i].id)) && (!pick.half || SIZES[i].mitades);
 function upPrice() {
   $('#q').value = qty;
   $('#add').textContent = 'Agregar ' + money(price() * qty);
-  $('#sizeName').textContent = sizeOf().nombre;
+  $('#sizeName').textContent = isPizza() ? sizeOf().nombre : variantName();
   $('#price').textContent = money(price());
+}
+function variantName() {
+  const o = itemOrder(), vs = variants(o.cat, o.it);
+  return vs.length > 1 ? vs.find((v) => v.k === o.k).nombre : '';
 }
 // Textos del hero; con mitad y mitad, los dos nombres y los toppings de las dos
 function setCopy() {
+  if (!isPizza()) { setItemCopy(); return; }
   const a = PIZZAS[pick.a], b = PIZZAS[pick.b], half = pick.half && a !== b;
   const name = half ? `${a.nombre} y ${b.nombre}` : a.nombre;
   title.set(name);
   if (anim) title.reveal();
   $('#desc').textContent = half ? `Mitad y mitad. ${a.nombre}: ${a.descripcion.split('.')[0].toLowerCase()}. ${b.nombre}: ${b.descripcion.split('.')[0].toLowerCase()}.` : a.descripcion;
   $('#tags').innerHTML = tagsHtml({ toppings: half ? [...new Set([...a.toppings, ...b.toppings])] : a.toppings });
+  $('#tags').hidden = false;
   $('#mName').textContent = name;
   $('#live').textContent = `${name}, ${sizeOf().nombre} ${money(price())}`;
+}
+// Ítem de la carta: los tags son lo que lleva (capas de la hamburguesa, aderezos, extras, cheddar)
+function setItemCopy() {
+  const o = itemOrder(), it = o.it;
+  title.set(it.nombre);
+  if (anim) title.reveal();
+  $('#desc').textContent = it.descripcion ?? o.cat.nota ?? '';
+  const tags = [...new Set([...(it.capas ?? []).map((k) => CAPA_NAMES[k]), ...(it.cheddar ? ['Cheddar'] : []), ...o.aderezos.map((x) => x.nombre), ...o.extras.map((x) => x.nombre)])];
+  $('#tags').innerHTML = tagList(tags);
+  $('#tags').hidden = !tags.length;
+  $('#mName').textContent = it.nombre;
+  $('#live').textContent = `${it.nombre}, ${variantName()} ${money(price())}`;
 }
 // Cambió el gusto o el modo: los tamaños que no se venden quedan deshabilitados y, si el elegido era uno, pasa al primero que sí
 function onPizzaChange() {
@@ -79,13 +111,53 @@ function onPizzaChange() {
   $('#ps').innerHTML = sizePills(PIZZAS[pick.a], PIZZAS[pick.b], pick.half, pick.size);
   $('#fsB').hidden = !pick.half;
   $('#legA').textContent = pick.half ? 'Una mitad' : 'Gusto';
-  if (three?.ready === false || !three) poster.src = posterUrl(pick.a);
+  if (!three?.ready) poster.src = posterUrl();
   upPrice();
   setCopy();
   show3d(true);
 }
+// Cambió qué se arma: el panel muestra sus opciones (gusto, forma, aderezos, extras) y el 3D cambia de modelo
+const PIZZA_TITLE = $('#armarT').textContent;
+function selectKind(i, item = null) {
+  pick.cat = i;
+  const h = hero(), pizza = !h.cat;
+  $('#pc').querySelector(`[value="${i}"]`).checked = true;
+  $('#pizzaF').hidden = $('#halfSw').hidden = !pizza;
+  $('#itemF').hidden = pizza;
+  $('#armarT').textContent = pizza ? PIZZA_TITLE : h.cat.armar;
+  qty = 1;
+  if (pizza) { onPizzaChange(); return; }
+  pick.it = item ?? Math.max(0, h.cat.items.findIndex((x) => !x.sinStock));
+  pick.k = variants(h.cat, h.cat.items[pick.it])[0].k;
+  pick.ad = [];
+  pick.ex = [];
+  $('#itemF').innerHTML = builderHtml(h.cat, pick);
+  onItemChange();
+}
+function onItemChange() {
+  if (!three?.ready) poster.src = posterUrl();
+  upPrice();
+  setItemCopy();
+  show3d(true);
+}
+const checked = (name) => [...cfg.querySelectorAll(`[name=${name}]:checked`)].map((x) => +x.value);
 cfg.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.name === 'cat') { selectKind(+t.value); return; }
+  if (!isPizza()) {
+    const cat = hero().cat;
+    if (t.name === 'it') {
+      pick.it = +t.value;
+      const vs = variants(cat, cat.items[pick.it]);
+      if (!vs.some((v) => v.k === pick.k)) pick.k = vs[0].k;
+      const pk = $('#pk');
+      if (pk) pk.innerHTML = variantPills(cat, cat.items[pick.it], pick.k);
+    }
+    if (t.name === 'k') pick.k = t.value;
+    if (t.name === 'ad' || t.name === 'ex') pick[t.name] = checked(t.name);
+    onItemChange();
+    return;
+  }
   if (t.name === 'a' || t.name === 'b') pick[t.name] = +t.value;
   if (t.name === 'half') {
     pick.half = t.checked;
@@ -95,8 +167,10 @@ cfg.addEventListener('change', (e) => {
   if (t.name === 'size') { pick.size = +t.value; upPrice(); $('#live').textContent = `${sizeOf().nombre} ${money(price())}`; show3d(true); return; }
   onPizzaChange();
 });
-$('#minus').onclick = () => { qty = Math.max(1, qty - 1); upPrice(); };
-$('#plus').onclick = () => { qty = Math.min(20, qty + 1); upPrice(); };
+// las empanadas sueltas se ven de a una en 3D: la cantidad también cambia el modelo
+const setQty = (n) => { qty = n; upPrice(); if (hero().kind === 'empanada' && pick.k === 'u') show3d(true); };
+$('#minus').onclick = () => setQty(Math.max(1, qty - 1));
+$('#plus').onclick = () => setQty(Math.min(20, qty + 1));
 
 // --- Carrito
 const mobileBar = () => getComputedStyle($('.mbar')).display !== 'none';
@@ -108,10 +182,9 @@ function addToCart(line, q, from, src) {
 }
 cfg.addEventListener('submit', (e) => {
   e.preventDefault();
-  addToCart(pizzaLine(PIZZAS[pick.a], pick.half ? PIZZAS[pick.b] : null, sizeOf()), qty, stage, posterUrl(pick.a));
-  qty = 1;
-  upPrice();
-  $('#live').textContent = 'Agregada al pedido';
+  addToCart(line(), qty, stage, posterUrl());
+  setQty(1);
+  $('#live').textContent = 'Agregado al pedido';
 });
 $('#mAdd').onclick = () => cfg.requestSubmit();
 
@@ -119,18 +192,27 @@ $('#mAdd').onclick = () => cfg.requestSubmit();
 $('#cats').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
+  const toHero = (input) => {
+    lenis ? lenis.scrollTo(0) : scrollTo({ top: 0, behavior: anim ? 'smooth' : 'auto' });
+    input.focus({ preventScroll: true });
+  };
+  if (b.dataset.arm) {
+    selectKind(HERO.findIndex((h) => h.cat === CATEGORIES[+b.dataset.arm]), +b.dataset.i);
+    toHero($(`[name=it][value="${b.dataset.i}"]`));
+    return;
+  }
   if (b.dataset.pizza) {
+    if (!isPizza()) selectKind(0);
     const input = $(`[name=a][value="${b.dataset.pizza}"]`);
     input.checked = true;
     if (pick.half) { $('#half').checked = false; pick.half = false; }
     pick.a = +b.dataset.pizza;
     onPizzaChange();
-    lenis ? lenis.scrollTo(0) : scrollTo({ top: 0, behavior: anim ? 'smooth' : 'auto' });
-    input.focus({ preventScroll: true });
+    toHero(input);
     return;
   }
-  const cat = CATEGORIES[+b.dataset.c], it = cat.items[+b.dataset.i], dozen = b.dataset.k === 'd';
-  addToCart({ nombre: it.nombre, detalle: cat.categoria + (dozen ? ' · docena' : ''), p: dozen ? it.docena : it.precio }, 1, b, null);
+  const cat = CATEGORIES[+b.dataset.c], it = cat.items[+b.dataset.i];
+  addToCart(itemLine(cat, it, { k: b.dataset.k }), 1, b, null);
   $('#live').textContent = `${it.nombre} agregado al pedido`;
 });
 
@@ -221,7 +303,7 @@ if (config.cartaCsv) {
     applySheet(rows);
     $('#cats').innerHTML = cartaHtml();
     PIZZAS.forEach((p, i) => $$(`[name=a][value="${i}"], [name=b][value="${i}"]`).forEach((el) => { el.disabled = Boolean(p.sinStock); }));
-    onPizzaChange();
+    selectKind(pick.cat, isPizza() ? null : pick.it);
   }).catch((err) => console.warn('No se pudo leer la planilla: quedan los precios de config.js.', err));
 }
 

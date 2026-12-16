@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
-<a class="skip" href="#cfg">Saltar al armado de la pizza</a>
+<a class="skip" href="#cfg">Saltar al armado del pedido</a>
 <div class="page">
 
 <header class="hero" id="hero">
@@ -44,19 +44,23 @@
     <div id="posterWrap"><img id="poster" src="/posters/0.webp" width="1000" height="800" alt="" fetchpriority="high" draggable="false"></div>
     <canvas id="gl" aria-hidden="true"></canvas>
     <div class="turn">
-      <button class="arr" id="rotL" type="button" aria-label="Girar la pizza a la izquierda"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg></button>
-      <span class="hint">Arrastrala para girarla</span>
-      <button class="arr" id="rotR" type="button" aria-label="Girar la pizza a la derecha"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5"/></svg></button>
+      <button class="arr" id="rotL" type="button" aria-label="Girar a la izquierda"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg></button>
+      <span class="hint">Arrastrá para girar</span>
+      <button class="arr" id="rotR" type="button" aria-label="Girar a la derecha"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5"/></svg></button>
     </div>
   </div>
 
   <form class="panel" id="cfg" aria-labelledby="armarT" tabindex="-1">
-    <div class="ph"><h2 id="armarT">Armá tu pizza</h2><label class="switch"><input type="checkbox" id="half" name="half"><span>Mitad y mitad</span></label></div>
+    <fieldset class="kinds"><legend class="sr">Qué querés pedir</legend><div class="pills" id="pc"><!--kinds--></div></fieldset>
+    <div class="ph"><h2 id="armarT">Armá tu pizza</h2><label class="switch" id="halfSw"><input type="checkbox" id="half" name="half"><span>Mitad y mitad</span></label></div>
+    <div id="pizzaF">
     <fieldset><legend id="legA">Gusto</legend><div class="pills" id="pa"><!--pillsA--></div></fieldset>
     <fieldset id="fsB" hidden><legend>Otra mitad</legend><div class="pills" id="pb"><!--pillsB--></div></fieldset>
     <fieldset><legend>Tamaño</legend><div class="pills sizes" id="ps"><!--sizes--></div></fieldset>
+    </div>
+    <div id="itemF" hidden></div>
     <div class="buy">
-      <div class="qty"><button type="button" id="minus" aria-label="Una pizza menos"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output id="q" aria-label="Cantidad">1</output><button type="button" id="plus" aria-label="Una pizza más"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+      <div class="qty"><button type="button" id="minus" aria-label="Uno menos"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output id="q" aria-label="Cantidad">1</output><button type="button" id="plus" aria-label="Uno más"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
       <button class="add" id="add" type="submit"><!--add--></button>
     </div>
   </form>
@@ -86,7 +90,7 @@
   <div class="foot-top"><span><!--foot--></span><span class="redes"><!--socials--></span><a href="#hero">Volver arriba</a></div>
   <a class="foot-mark" href="#hero" aria-label="<!--footLabel-->"><!--footMark--></a>
   <!--demo-->
-  <p class="foot-cred">Pizza 3D hecha con código en three.js. Tipografías Fraunces y Bricolage Grotesque (OFL).</p>
+  <p class="foot-cred">Pizza, empanadas, panchos, hamburguesas y papas en 3D, hechos con código en three.js. Tipografías Fraunces y Bricolage Grotesque (OFL).</p>
 </footer>
 
 <div class="mbar" role="region" aria-label="Pedido rápido"><span id="mName"><!--name--></span><button class="ma" id="mAdd" type="button">Agregar</button><button class="mc" id="mCart" type="button" aria-haspopup="dialog">Pedido <b id="mN">0</b></button></div>

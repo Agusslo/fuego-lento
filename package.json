@@ -7,7 +7,7 @@
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node src/config-check.test.js && node src/hours.test.js && node src/sheet.test.js && node src/order.test.js"
+    "test": "node src/config-check.test.js && node src/hours.test.js && node src/sheet.test.js && node src/order.test.js && node src/menu.test.js && node src/anim.test.js"
   },
   "dependencies": {
     "gsap": "^3.15.1",

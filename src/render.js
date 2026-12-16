@@ -1,5 +1,5 @@
 import config from './config.js';
-import { PIZZAS, SIZES, CATEGORIES, pizzaPrice } from './menu.js';
+import { PIZZAS, SIZES, CATEGORIES, HERO, pizzaPrice, variants } from './menu.js';
 import { openingHoursLd } from './hours.js';
 
 // Marcado a partir de config.js. Lo usan main.js (al cambiar de pizza o al leer la planilla) y vite.config.js,
@@ -11,7 +11,9 @@ export const money = (n) => config.moneda.simbolo + n.toLocaleString(config.mone
 const C = config.colores;
 
 export const TOPPING_NAMES = { salsa: 'Salsa de tomate', muzzarella: 'Muzzarella', aceitunas: 'Aceitunas', jamon: 'Jamón', morron: 'Morrón', cebolla: 'Cebolla', rucula: 'Rúcula', tomate: 'Tomate' };
-export const tagsHtml = (p) => p.toppings.map((t) => `<li>${esc(TOPPING_NAMES[t])}</li>`).join('');
+export const CAPA_NAMES = { carne: 'Carne', queso: 'Queso', lechuga: 'Lechuga', tomate: 'Tomate', cebolla: 'Cebolla', panceta: 'Panceta', papaspay: 'Papas pay' };
+export const tagsHtml = (p) => tagList(p.toppings.map((t) => TOPPING_NAMES[t]));
+export const tagList = (names) => names.map((n) => `<li>${esc(n)}</li>`).join('');
 
 // Pills del panel "Armá tu pizza". Los tamaños y precios los actualiza main.js según las pizzas elegidas
 const pizzaPills = (name, cur) => PIZZAS.map((p, i) => `<label><input type="radio" name="${name}" value="${i}"${i === cur ? ' checked' : ''}${p.sinStock ? ' disabled' : ''}><span>${esc(p.nombre)}</span></label>`).join('');
@@ -19,6 +21,19 @@ export const sizePills = (a, b, half, cur) => SIZES.map((s, i) => {
   const price = pizzaPrice(a, half ? b : null, s.id), off = !price || (half && !s.mitades);
   return `<label><input type="radio" name="size" value="${i}"${off ? ' disabled' : ''}${i === cur ? ' checked' : ''}><span><b>${esc(s.nombre)}</b><small>${off ? 'No hay' : money(price)}</small></span></label>`;
 }).join('');
+
+// Selector del hero (pizza y las categorías con 3D) y el armado de un ítem de la carta: gusto, forma
+// (unidad, docena o tamaño), aderezos sin cargo y extras. sel: { it, k, ad, ex } (ad y ex: índices elegidos)
+export const kindPills = (cur) => HERO.map((h, i) => `<label><input type="radio" name="cat" value="${i}"${i === cur ? ' checked' : ''}><span>${esc(h.nombre)}</span></label>`).join('');
+export const variantPills = (cat, it, k) => variants(cat, it).map((v) => `<label><input type="radio" name="k" value="${esc(v.k)}"${v.k === k ? ' checked' : ''}><span><b>${esc(v.nombre)}</b><small>${money(v.p)}</small></span></label>`).join('');
+const checks = (name, list, on, extra) => list.map((x, i) => `<label><input type="checkbox" name="${name}" value="${i}"${on.includes(i) ? ' checked' : ''}><span>${esc(x.nombre)}${extra(x)}</span></label>`).join('');
+export function builderHtml(cat, sel) {
+  const it = cat.items[sel.it], vs = variants(cat, it);
+  return `<fieldset><legend>Gusto</legend><div class="pills" id="pi">${cat.items.map((x, i) => `<label><input type="radio" name="it" value="${i}"${i === sel.it ? ' checked' : ''}${x.sinStock ? ' disabled' : ''}><span>${esc(x.nombre)}</span></label>`).join('')}</div></fieldset>`
+    + (cat.tamanos || vs.length > 1 ? `<fieldset><legend>${cat.tamanos ? 'Tamaño' : 'Cantidad'}</legend><div class="pills sizes" id="pk">${variantPills(cat, it, sel.k)}</div></fieldset>` : '')
+    + (cat.aderezos ? `<fieldset><legend>Aderezos <small>sin cargo</small></legend><div class="pills">${checks('ad', cat.aderezos, sel.ad, () => '')}</div></fieldset>` : '')
+    + (cat.extras ? `<fieldset><legend>Extras</legend><div class="pills">${checks('ex', cat.extras, sel.ex, (e) => ` <small>+${money(e.precio)}</small>`)}</div></fieldset>` : '');
+}
 
 // --- La carta: pizzas (botón "Armala" que la lleva al 3D) y el resto por categorías
 
@@ -28,14 +43,21 @@ const pizzaItem = (p, i) => `<li class="item${p.sinStock ? ' is-out' : ''}"><div
   + `<p class="sz">${SIZES.filter((s) => p.precios[s.id]).map((s) => `${esc(s.nombre)} <b>${money(p.precios[s.id])}</b>`).join('<i aria-hidden="true"> · </i>')}</p></div>`
   + `<div class="acts">${p.sinStock ? OUT : `<button class="btn" type="button" data-pizza="${i}">Armala<span class="sr"> la ${esc(p.nombre)}</span></button>`}</div></li>`;
 // el nombre del producto va oculto dentro del botón: el lector de pantalla dice "Docena $17.000 de Carne cortada a cuchillo"
-const addBtn = (it, c, i, k, label, price) => `<button class="btn" type="button" data-c="${c}" data-i="${i}" data-k="${k}">${label} <b>${money(price)}</b><span class="sr"> de ${esc(it.nombre)}</span></button>`;
-const item = (it, c, i) => `<li class="item${it.sinStock ? ' is-out' : ''}"><div class="it"><h4>${esc(it.nombre)}</h4>${it.descripcion ? `<p>${esc(it.descripcion)}</p>` : ''}</div>`
-  + `<div class="acts">${it.sinStock ? OUT : addBtn(it, c, i, 'u', it.docena ? 'Unidad' : 'Agregar', it.precio) + (it.docena ? addBtn(it, c, i, 'd', 'Docena', it.docena) : '')}</div></li>`;
+const addBtn = (it, c, i, v, label) => `<button class="btn" type="button" data-c="${c}" data-i="${i}" data-k="${esc(v.k)}">${esc(label)} <b>${money(v.p)}</b><span class="sr"> de ${esc(it.nombre)}</span></button>`;
+// con aderezos o extras se arma en el hero ("Armar" lo lleva al 3D); si no, se agrega directo en cada forma que se vende
+function item(cat, it, c, i) {
+  const vs = variants(cat, it), arm = cat.modelo && (cat.aderezos || cat.extras);
+  const acts = it.sinStock ? OUT
+    : arm ? `<button class="btn" type="button" data-arm="${c}" data-i="${i}">Armar<span class="sr"> ${esc(it.nombre)}</span></button>`
+      : vs.map((v) => addBtn(it, c, i, v, vs.length === 1 && v.k === 'u' ? 'Agregar' : v.nombre)).join('');
+  return `<li class="item${it.sinStock ? ' is-out' : ''}"><div class="it"><h4>${esc(it.nombre)}</h4>${it.descripcion ? `<p>${esc(it.descripcion)}</p>` : ''}`
+    + `${arm ? `<p class="sz"><b>${money(vs[0].p)}</b></p>` : ''}</div><div class="acts">${acts}</div></li>`;
+}
 const catSection = (id, title, note, items) => `<section class="cat" id="${id}" aria-labelledby="${id}-t"><h3 id="${id}-t">${esc(title)}</h3>${note ? `<p class="cat-note">${esc(note)}</p>` : ''}<ul class="items">${items}</ul></section>`;
 const CATS = [['cat-pizzas', 'Pizzas'], ...CATEGORIES.map((c) => ['cat-' + slug(c.categoria), c.categoria])];
 export const catNavHtml = () => CATS.map(([id, t]) => `<a href="#${id}">${esc(t)}</a>`).join('');
 export const cartaHtml = () => catSection(CATS[0][0], 'Pizzas', 'Grande, chica, media o porción. Mitad y mitad en grande y chica: se cobra la mitad más cara.', PIZZAS.map(pizzaItem).join(''))
-  + CATEGORIES.map((c, ci) => catSection(CATS[ci + 1][0], c.categoria, c.nota, c.items.map((it, i) => item(it, ci, i)).join(''))).join('');
+  + CATEGORIES.map((c, ci) => catSection(CATS[ci + 1][0], c.categoria, c.nota, c.items.map((it, i) => item(c, it, ci, i)).join(''))).join('');
 
 // --- Marca: logo, favicon y manifiesto
 
@@ -129,6 +151,7 @@ export function prerender() {
     sizeName: esc(SIZES[s0].nombre),
     price,
     note: c.demo ? '<p class="note">Precios, carta y horarios de ejemplo.</p>' : '',
+    kinds: kindPills(0),
     pillsA: pizzaPills('a', 0),
     pillsB: pizzaPills('b', 1),
     sizes: sizePills(p, null, false, s0),
