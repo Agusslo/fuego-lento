@@ -257,7 +257,7 @@ export function createStage({ canvas, stage, motion, first }) {
     p.tl?.kill();
     const was = p.group.visible; // estaba saliendo y lo volvieron a elegir: sigue desde donde está
     p.group.visible = true;
-    p.set(order, animate);
+    p.set(order, false); // entra ya armado, con el pop; la lluvia de ingredientes es para cambios dentro de la categoría
     if (!animate) { p.group.scale.setScalar(1); p.group.rotation.y = 0; fade(p, 1); dirty = true; return; }
     const o = { v: was ? p.fadeV : 0 };
     fade(p, o.v);
