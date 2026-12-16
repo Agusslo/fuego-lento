@@ -1,13 +1,10 @@
 import * as THREE from 'three';
-import gsap from 'gsap';
 import { rng } from './noise.js';
+import { drop, DROP_END, HEIGHT } from './anim.js';
 
 // Toppings de la pizza: un InstancedMesh por tipo (un solo dibujo para todas las aceitunas de las dos mitades).
 // Cada mitad usa su tramo de instancias; cambiar de gusto solo mueve matrices, nunca crea geometría.
 
-const bounce = gsap.parseEase('bounce.out');
-const FALL = 0.55; // segundos que tarda cada uno en caer
-const HEIGHT = 1.3; // desde dónde caen
 const STEP = 0.12; // un tipo de topping detrás del otro, como el pizzero
 
 function hamGeometry() {
@@ -74,13 +71,12 @@ export function sampleHalf(h, maxR, seed) {
   return { fixed, random };
 }
 
-/** @param {object} clip planos de recorte del material (la vista media o porción) */
-export function createToppings(clip) {
+/** @param {(o: object) => THREE.Material} mat fábrica de materiales del producto (recorte y fundido) */
+export function createToppings(mat) {
   const by = {}, ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   for (const k of ORDER) {
     const d = KINDS[k];
-    const mat = new THREE.MeshStandardMaterial({ color: d.color, roughness: d.rough, side: d.double ? THREE.DoubleSide : THREE.FrontSide, ...clip });
-    const m = new THREE.InstancedMesh(d.make(), mat, d.n * 2);
+    const m = new THREE.InstancedMesh(d.make(), mat({ color: d.color, roughness: d.rough, side: d.double ? THREE.DoubleSide : THREE.FrontSide }), d.n * 2);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.castShadow = m.receiveShadow = true;
     m.frustumCulled = false; // se mueven: el volumen de las instancias no se recalcula
@@ -118,23 +114,24 @@ export function createToppings(clip) {
     return items;
   }
 
-  // Pose de cada uno: 'out' se levanta y achica (t de 1 a 0); 'in' cae con rebote (t en segundos desde que empieza)
-  const p = new THREE.Vector3(), sc = new THREE.Vector3(), mat = new THREE.Matrix4(), touched = new Set();
+  // Pose de cada uno: 'out' se levanta y achica (t de 1 a 0); 'in' cae y se aplasta un poco al tocar (t en segundos)
+  const p = new THREE.Vector3(), sc = new THREE.Vector3(), m4 = new THREE.Matrix4(), touched = new Set();
   function update(items, mode, t) {
     for (const it of items) {
-      let lift, s;
-      if (mode === 'out') { lift = (1 - t) * 0.5; s = t; } else {
-        const k = Math.min(1, Math.max(0, (t - it.delay) / FALL));
-        lift = HEIGHT * (1 - bounce(k));
-        s = k > 0 ? 1 : 0;
+      if (mode === 'out') {
+        p.copy(it.pos).setY(it.pos.y + (1 - t) * 0.5);
+        sc.setScalar(it.s * t);
+      } else {
+        const d = drop(t - it.delay);
+        p.copy(it.pos).setY(it.pos.y + HEIGHT * (d?.y ?? 0));
+        if (d) sc.set(it.s * d.sx, it.s * d.sy, it.s * d.sx); else sc.setScalar(0);
       }
-      p.copy(it.pos).setY(it.pos.y + lift);
-      it.mesh.setMatrixAt(it.i, mat.compose(p, it.quat, sc.setScalar(it.s * s)));
+      it.mesh.setMatrixAt(it.i, m4.compose(p, it.quat, sc));
       touched.add(it.mesh);
     }
     touched.forEach((m) => { m.instanceMatrix.needsUpdate = true; });
     touched.clear();
   }
 
-  return { meshes: Object.values(by), clear, place, update, ALL: ORDER, END: (ORDER.length - 1) * STEP + 0.4 + FALL };
+  return { meshes: Object.values(by), clear, place, update, ALL: ORDER, END: (ORDER.length - 1) * STEP + 0.4 + DROP_END };
 }

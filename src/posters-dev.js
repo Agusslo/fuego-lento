@@ -1,6 +1,6 @@
 import config from './config.js';
 import { faviconSvg } from './render.js';
-import { POSTER_W, POSTER_H } from './pizza.js';
+import { POSTER_W, POSTER_H } from './stage.js';
 
 const toBase64 = (blob) => new Promise((res, rej) => {
   const r = new FileReader();
@@ -53,7 +53,7 @@ async function shareJpg(poster) {
 export async function makePosters(three, pizzas, size) {
   await three.loaded;
   const posters = [];
-  for (const p of pizzas) posters.push(await three.snapshot(p, POSTER_W, POSTER_H, size));
+  for (const p of pizzas) posters.push(await three.snapshot('pizza', { a: p, b: null, size }, POSTER_W, POSTER_H));
   const body = {
     posters: await Promise.all(posters.map(toBase64)),
     icon32: await toBase64(await iconPng(32, false)),

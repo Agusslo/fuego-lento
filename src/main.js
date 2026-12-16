@@ -8,6 +8,7 @@ import { orderText, whatsappUrl } from './order.js';
 import { createTitle, flyToCart } from './effects.js';
 import { setupSmooth } from './smooth.js';
 import { setupMarquee } from './marquee.js';
+import { idle } from './anim.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -38,15 +39,16 @@ const hasWebGL2 = (() => {
   try { return Boolean(document.createElement('canvas').getContext('webgl2')); } catch { return false; }
 })();
 const sizeOf = () => SIZES[pick.size];
-const show3d = (animate) => three?.setOrder({ a: PIZZAS[pick.a], b: pick.half ? PIZZAS[pick.b] : null, size: sizeOf() }, animate && anim);
+const pizzaOrder = () => ({ a: PIZZAS[pick.a], b: pick.half ? PIZZAS[pick.b] : null, size: sizeOf() });
+const show3d = (animate) => three?.show('pizza', pizzaOrder(), animate && anim);
+// El 3D arranca en un momento libre después del primer pintado y se arma de a pasos (stage.js)
 if (hasWebGL2) {
-  requestAnimationFrame(() => setTimeout(() => import('./pizza.js').then(({ createPizza }) => {
-    three = createPizza({ canvas, stage, motion: anim });
+  idle().then(() => import('./stage.js')).then(({ createStage }) => {
+    three = createStage({ canvas, stage, motion: anim, first: { kind: 'pizza', order: pizzaOrder() } });
     if (!three) return;
-    show3d(false);
     if (import.meta.env.DEV && new URLSearchParams(location.search).has('posters')) import('./posters-dev.js').then((m) => m.makePosters(three, PIZZAS, SIZES[0]));
     three.loaded.then(reveal3d);
-  }).catch((err) => console.error('Sin 3D: queda la foto', err))));
+  }).catch((err) => console.error('Sin 3D: queda la foto', err));
 }
 $('#rotL').onclick = () => three?.nudge(-1);
 $('#rotR').onclick = () => three?.nudge(1);
