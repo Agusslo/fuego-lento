@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createPieces } from './anim.js';
-import { noise2, rng } from './noise.js';
+import { noise2, rng, ramp } from './noise.js';
 
 // Empanadas al horno, hechas con código: media luna de masa con brillo de huevo y el repulgue del gusto
 // (trenza, pellizco o tenedor). Hasta 12 en dos instancias por malla: cambiar de gusto o de cantidad solo mueve matrices.
@@ -13,23 +12,52 @@ const MAX = 12;
 const HERO_S = 1.5, MANY_S = 0.84; // escala de una sola y de varias
 const STAGGER = 0.07;
 
+// Ampollas doradas de la masa: (x, z) en la cara de arriba, radio y alto
+const BLISTERS = (() => {
+  const r = rng(9);
+  return Array.from({ length: 70 }, () => {
+    const a = r() * Math.PI * 2, d = R * 0.85 * Math.sqrt(r());
+    return { x: d * Math.sin(a), z: d * Math.cos(a), r: 0.016 + r() * 0.026, h: 0.004 + r() * 0.008 };
+  });
+})();
+const blister = (x, z) => {
+  let b = 0;
+  for (const q of BLISTERS) { const d2 = ((x - q.x) ** 2 + (z - q.z) ** 2) / (q.r * q.r); if (d2 < 1) b = Math.max(b, (q.h * (1 - d2) ** 2) / 0.012); }
+  return b; // 0 a 1
+};
+
+// Grano de harina: gris claro con motas blancas y algunas más oscuras; multiplica el color (por eso la base no es blanca)
+const FLOUR_BASE = 0.86;
+function flourTexture() {
+  const N = 128, cv = Object.assign(document.createElement('canvas'), { width: N, height: N }), x = cv.getContext('2d'), r = rng(4);
+  const img = x.createImageData(N, N);
+  for (let i = 0; i < N * N; i++) {
+    const v = r(), g = v > 0.94 ? 255 : v < 0.05 ? 190 : 255 * (FLOUR_BASE - 0.04 + r() * 0.08);
+    img.data.set([g, g, g, 255], i * 4);
+  }
+  x.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(10, 3);
+  return t;
+}
+
 // La media luna: una cúpula torneada cuya mitad de atrás se aplasta hacia el doblez. Gris (el color lo pone el tono del gusto)
 function bodyGeometry() {
   const prof = [new THREE.Vector2(0, 0), new THREE.Vector2(R * 0.97, 0)];
-  for (let i = 0; i <= 16; i++) {
-    const a = (Math.PI / 2) * (1 - i / 16);
+  for (let i = 0; i <= 30; i++) {
+    const a = (Math.PI / 2) * (1 - i / 30);
     prof.push(new THREE.Vector2(R * Math.sin(a), 0.02 + H * Math.cos(a) ** 0.75));
   }
-  const g = new THREE.LatheGeometry(prof, 64);
-  g.deleteAttribute('uv');
+  const g = new THREE.LatheGeometry(prof, 128);
   const pos = g.attributes.position, col = new Float32Array(pos.count * 3);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const puff = 1 + 0.06 * (noise2(x * 5 + 3, z * 5) - 0.5);
-    pos.setXYZ(i, x, y * puff, (z < 0 ? z * BACK : z) - (R * (1 - BACK)) / 2);
-    // horneado: más tostado arriba y en manchas, más claro abajo
+    const puff = 1 + 0.06 * (noise2(x * 5 + 3, z * 5) - 0.5), up = ramp(0.08, 0.2, y), b = blister(x, z) * up;
+    pos.setXYZ(i, x, y * puff + b * 0.012, (z < 0 ? z * BACK : z) - (R * (1 - BACK)) / 2);
+    // horneado: más tostado arriba y en manchas, más claro abajo; las ampollas doradas con el borde más tostado
     const top = y / (H + 0.02), blotch = Math.max(0, noise2(x * 7, z * 7 + 5) - 0.45) * 2;
-    const shade = 1.02 - 0.2 * top ** 1.5 - 0.3 * blotch * top;
+    const shade = (1.04 - 0.3 * top ** 1.5 - 0.3 * blotch * top + 0.2 * ramp(0.2, 1, b)) / FLOUR_BASE;
     col.set([shade, shade, shade], i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -37,20 +65,45 @@ function bodyGeometry() {
   return g;
 }
 
-// El repulgue: bollitos a lo largo del borde curvo (adelante). n: cuántos; size: largo (a lo largo del borde), ancho (hacia afuera) y alto; twist: giro sobre el borde
+// El repulgue: un cordón continuo a lo largo del borde curvo (adelante), con la sección que cambia según el estilo.
+// shape(t, a) da el radio relativo en el punto t (0 a 1 a lo largo) y el ángulo a de la sección (0 = hacia afuera).
 const ARC = 0.46 * Math.PI; // de un costado al otro, sin llegar al doblez
-const rimGeometry = ({ n, size: [l, w, h], twist, y, out }) => mergeGeometries(Array.from({ length: n }, (_, i) => {
-  const phi = -ARC + (2 * ARC * (i + 0.5)) / n, r = R * out;
-  return new THREE.SphereGeometry(1, 8, 5)
-    .scale(l, h, w)
-    .rotateY(twist)
-    .rotateY(phi) // x queda tangente al borde y z hacia afuera
-    .translate(r * Math.sin(phi), y, r * Math.cos(phi) - (R * (1 - BACK)) / 2);
-}));
+function rimGeometry({ shape, r0, w, h, y, out }) {
+  const SEG = 260, RAD = 14, pos = [], idx = [], c = new THREE.Vector3(), N = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Vector3();
+  for (let i = 0; i <= SEG; i++) {
+    const t = i / SEG, phi = -ARC + 2 * ARC * t, r = R * out, taper = Math.min(1, t / 0.05, (1 - t) / 0.05) ** 0.5;
+    c.set(r * Math.sin(phi), y, r * Math.cos(phi) - (R * (1 - BACK)) / 2);
+    N.set(Math.sin(phi), 0, Math.cos(phi)); // hacia afuera
+    T.set(Math.cos(phi), 0, -Math.sin(phi));
+    B.set(0, 1, 0);
+    for (let k = 0; k <= RAD; k++) {
+      const a = (k / RAD) * Math.PI * 2, f = shape(t, a) * r0 * taper;
+      const [dn, db, dt] = [Math.cos(a) * f * w, Math.sin(a) * f * h, 0];
+      pos.push(c.x + N.x * dn + B.x * db + T.x * dt, c.y + N.y * dn + Math.max(-y, B.y * db), c.z + N.z * dn + B.z * db + T.z * dt);
+    }
+  }
+  for (let i = 0; i < SEG; i++) for (let k = 0; k < RAD; k++) {
+    const a = i * (RAD + 1) + k, b = a + RAD + 1;
+    idx.push(a, a + 1, b, b, a + 1, b + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  if (g.attributes.normal.getY(Math.round(SEG / 2) * (RAD + 1) + Math.round(RAD / 4)) < 0) { // la parte de arriba mira arriba
+    const ix = g.index.array;
+    for (let i = 0; i < ix.length; i += 3) [ix[i + 1], ix[i + 2]] = [ix[i + 2], ix[i + 1]];
+    g.computeVertexNormals();
+  }
+  return g;
+}
 const RIMS = {
-  trenza: { n: 22, size: [0.075, 0.05, 0.05], twist: 0.8, y: 0.04, out: 1 }, // cordón trenzado
-  pellizco: { n: 15, size: [0.05, 0.065, 0.06], twist: 0, y: 0.04, out: 0.98 }, // pliegues pellizcados, hacia afuera
-  tenedor: { n: 34, size: [0.014, 0.05, 0.022], twist: 0, y: 0.03, out: 0.97 }, // marcas del tenedor sobre el borde aplastado
+  // cordón trenzado: dos hebras que se enroscan (el bulto gira alrededor de la sección a lo largo)
+  trenza: { r0: 0.04, w: 1.15, h: 1, y: 0.04, out: 1, shape: (t, a) => 1 + 0.38 * Math.sin(t * 2 * Math.PI * 24 + 2 * a) },
+  // pliegues pellizcados: ondas que se abren hacia afuera, con la cresta más alta
+  pellizco: { r0: 0.045, w: 1.35, h: 1.1, y: 0.035, out: 0.98, shape: (t, a) => 0.7 + 0.45 * Math.abs(Math.sin(t * Math.PI * 15)) ** 0.7 * (0.6 + 0.4 * Math.cos(a)) },
+  // borde aplastado con las marcas del tenedor: banda chata con surcos finos
+  tenedor: { r0: 0.04, w: 1.5, h: 0.45, y: 0.022, out: 0.97, shape: (t) => 1 - 0.35 * Math.exp(-(((t * 34) % 1 - 0.5) ** 2) / 0.006) },
 };
 
 // Dónde va cada una: una sola grande en el medio; varias en ronda (con el doblez hacia adentro), el centro y arriba
@@ -68,15 +121,19 @@ function slots() {
   return out;
 }
 
-export async function build({ mat, step }) {
+export async function build({ mat, phys, ao, step }) {
   const group = new THREE.Group();
-  const body = new THREE.InstancedMesh(bodyGeometry(), mat({ vertexColors: true, roughness: 0.36 }), MAX); // pintada con huevo: brilla
+  // pintada con huevo: brillo de barniz (clearcoat) sobre la masa mate con grano de harina
+  const egg = { roughness: 0.55, clearcoat: 0.75, clearcoatRoughness: 0.32 };
+  const body = new THREE.InstancedMesh(bodyGeometry(), phys({ vertexColors: true, map: flourTexture(), ...egg }), MAX);
   await step();
   const rims = {};
   for (const [k, d] of Object.entries(RIMS)) {
-    rims[k] = new THREE.InstancedMesh(rimGeometry(d), mat({ roughness: 0.42 }), MAX);
+    rims[k] = new THREE.InstancedMesh(rimGeometry(d), phys({ ...egg, roughness: 0.5 }), MAX);
     await step();
   }
+  const shade = ao(1.7, 1.7);
+  group.add(shade);
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), white = new THREE.Color(1, 1, 1);
   for (const m of [body, ...Object.values(rims)]) {
     for (let i = 0; i < MAX; i++) { m.setMatrixAt(i, ZERO); m.setColorAt(i, white); } // instanceColor desde el principio: el shader ya lo trae
@@ -117,6 +174,7 @@ export async function build({ mat, step }) {
     // order: { it (repulgue, tono), k ('u' o 'd'), qty }: la docena son 12, sueltas una por unidad
     set({ it, k, qty }, animate) {
       const n = k === 'd' ? MAX : Math.min(qty, MAX), hero = n === 1;
+      shade.scale.setScalar(hero ? 0.9 : 1.6);
       pieces.set(Array.from({ length: n }, (_, i) => [`${it.repulgue}${it.tono}${hero}${i}`, piece(i, hero, it.repulgue, it.tono, i * STAGGER)]), animate);
     },
     tick: (dt) => pieces.tick(dt),
