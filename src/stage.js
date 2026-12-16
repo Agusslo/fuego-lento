@@ -176,6 +176,7 @@ export function createStage({ canvas, stage, motion, first }) {
       if (shown && shown !== p) shown.group.visible = true;
       p.warm?.(false);
       p.group.visible = false;
+      if (ready) draw(); // en la misma tarea: el canvas que se ve no llega a mostrar el dibujo de prueba
       products[kind] = p;
       dirty = true;
       return p;
