@@ -183,6 +183,7 @@ export function createStage({ canvas, stage, motion, first }) {
     await idle();
     spin.add(board());
     resize();
+    await renderer.compileAsync(scene, cam); // la tabla y la luz: los productos se compilan aparte (load)
   })();
 
   // Mientras un producto entra o sale, la precarga espera: el armado de otro no le roba cuadros a la transición
@@ -201,14 +202,13 @@ export function createStage({ canvas, stage, motion, first }) {
       p.materials = k.materials;
       p.casters = [];
       p.group.traverse((o) => { if (o.castShadow) p.casters.push(o); });
-      p.group.visible = false;
-      spin.add(p.group);
-      // precalentado: todo a la vista, compilado en paralelo y un dibujo real con sombra antes de mostrarlo
+      // precalentado: todo a la vista, compilado en paralelo fuera de la escena (el ticker no lo dibuja a medio compilar)
+      // y un dibujo real con sombra antes de mostrarlo
       await calm(urgent);
-      p.group.visible = true;
       p.warm?.(true);
-      await renderer.compileAsync(scene, cam);
+      await renderer.compileAsync(p.group, cam, scene);
       await calm(urgent);
+      spin.add(p.group);
       const shown = current;
       if (shown && shown !== p) shown.group.visible = false;
       draw();

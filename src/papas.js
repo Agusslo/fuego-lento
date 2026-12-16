@@ -233,7 +233,8 @@ export async function build({ mat, phys, ao, step }) {
   const cheese = new THREE.Group(), capGeo = new THREE.SphereGeometry(1, 12, 8);
   box.add(cheese);
   const ray = new THREE.Raycaster(), DOWN = new THREE.Vector3(0, -1, 0), o = new THREE.Vector3();
-  const pours = COUNTS.map((n, s) => {
+  const pours = [];
+  for (const [s, n] of COUNTS.entries()) {
     const solids = FRIES.slice(0, n).map((f) => {
       const mm = new THREE.Mesh(shapes[f.i % SHAPES]);
       restOf(f, mm.matrixWorld);
@@ -277,9 +278,9 @@ export async function build({ mat, phys, ao, step }) {
     });
     set.visible = false;
     cheese.add(set);
-    return { set, strands };
-  });
-  await step();
+    pours.push({ set, strands });
+    await step(); // un tamaño por tarea: los rayos son lo más pesado del armado
+  }
 
   // g de 0 a 1: cada hilo crece a lo largo (un poco después del anterior) y la gota de la punta lo cierra
   const pourTo = (pour, g) => pour.strands.forEach((st, j) => {
