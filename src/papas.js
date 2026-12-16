@@ -242,7 +242,8 @@ export async function build({ mat, phys, ao, step }) {
     });
     const topY = (x, z) => { ray.set(o.set(x, 3, z), DOWN); return ray.intersectObjects(solids, false)[0]?.point.y ?? NaN; };
     const rr = rng(77 + s), set = new THREE.Group();
-    const strands = Array.from({ length: STRANDS }, (_, j) => {
+    const strands = [];
+    for (let j = 0; j < STRANDS; j++) {
       let a = rr() * Math.PI * 2, x = (rr() - 0.5) * 0.24, z = (rr() - 0.5) * 0.24;
       const pts = [];
       for (let i = 0; i < 11; i++) {
@@ -274,12 +275,12 @@ export async function build({ mat, phys, ao, step }) {
       mesh.castShadow = mesh.receiveShadow = cap.castShadow = true;
       mesh.frustumCulled = cap.frustumCulled = false;
       set.add(mesh, cap);
-      return { mesh, cap, radii, tips };
-    });
+      strands.push({ mesh, cap, radii, tips });
+      await step(); // un hilo por tarea: los rayos son lo más pesado del armado
+    }
     set.visible = false;
     cheese.add(set);
     pours.push({ set, strands });
-    await step(); // un tamaño por tarea: los rayos son lo más pesado del armado
   }
 
   // g de 0 a 1: cada hilo crece a lo largo (un poco después del anterior) y la gota de la punta lo cierra

@@ -110,8 +110,8 @@ export async function build({ mat, phys, ao, step }) {
   await step();
   const sausage = new THREE.Mesh(sausageGeometry(), phys({ vertexColors: true, roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.28 }));
   await step();
-  const sauces = Array.from({ length: MAX_SAUCES }, (_, j) => new THREE.Mesh(sauceGeometry(j), phys({ color: '#ffffff', roughness: 0.32, clearcoat: 0.35 })));
-  await step();
+  const sauces = [], sauceMat = () => phys({ color: '#ffffff', roughness: 0.32, clearcoat: 0.35 });
+  for (let j = 0; j < MAX_SAUCES; j++) { sauces.push(new THREE.Mesh(sauceGeometry(j), sauceMat())); await step(); }
   const pay = new THREE.InstancedMesh(new THREE.BoxGeometry(0.008, 0.007, 1), mat({ roughness: 0.45 }), PAY);
   pay.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   pay.frustumCulled = false;
