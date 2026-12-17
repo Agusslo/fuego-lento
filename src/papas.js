@@ -17,6 +17,7 @@ const SCALES = [0.74, 0.82, 0.9]; // la caja es alta: así entra en el cuadro de
 const FRY_L = 0.66, FRY_W = 0.034, SHAPES = 3; // largo y medio ancho de una papa; formas distintas de papa
 const GRAINS = 120; // granos de sal
 const HEAP = 0.9, INNER = 0.36; // las papas del medio (punta a menos de INNER del centro) no pasan de HEAP: el cheddar las tapa
+const SAG = 0.05, DROOP = 0.07; // cuánto cae en los huecos y cuánto se vence el borde
 const LAYER = 30, THICK = 0.04, DRIPS = 3, GROW = 0.45; // malla del cheddar, su grosor, chorreadas y cuánto tarda en volcarse
 const RED = new THREE.Color('#c8321f'), WHITE = new THREE.Color('#f4ead8');
 
@@ -158,6 +159,8 @@ function cheeseLayer(heightAt, seed) {
   for (let pass = 0; pass < 2; pass++) h = near(h, (v) => Math.max(...v)); // puente sobre las rendijas entre papas
   for (let pass = 0; pass < 2; pass++) h = near(h, (v) => v.reduce((x, y) => x + y) / v.length); // se marcan las papas de abajo
   h = h.map((v, k) => Math.max(v, low[k])); // el suavizado no la deja por debajo de ninguna papa
+  // donde no hay papa justo abajo el puente se vence y la salsa cae en el hueco (suavizado: pozos, no pinchazos)
+  const sag = near(h.map((v, k) => Math.min(SAG, (v - low[k]) * 0.7)), (v) => v.reduce((x, y) => x + y) / v.length);
   // borde: un círculo deformado con ruido, adentro de la boca de la caja
   const cx = (r() - 0.5) * 0.06, cz = (r() - 0.5) * 0.06, ph = r() * 50;
   const edge = (a) => Math.min(INNER, E * 0.66 * (1 + 0.36 * (noise2(Math.cos(a) * 1.4 + ph, Math.sin(a) * 1.4 + ph) - 0.5) + 0.05 * Math.sin(a * 7 + ph)));
@@ -179,8 +182,10 @@ function cheeseLayer(heightAt, seed) {
       const a = Math.atan2(z - cz, x - cx), R = edge(a);
       x = cx + Math.cos(a) * R; z = cz + Math.sin(a) * R; fr[k] = 1;
     }
-    const thick = THICK * ramp(0, 0.3, 1 - fr[k]) * (0.7 + 0.6 * noise2(x * 6 + seed, z * 6)); // fino en el borde, con charcos
-    pos.set([x, h[k] + 0.006 + thick, z], k * 3);
+    // borde fino y caído: en el último tramo se afina y se vence sobre lo que tenga abajo, como salsa (no feta)
+    const rim = 1 - ramp(0, 0.45, 1 - fr[k]), thick = THICK * (1 - rim) ** 1.5 * (0.7 + 0.6 * noise2(x * 6 + seed, z * 6));
+    const y = Math.max(low[k] + 0.003, h[k] - sag[k] - DROOP * rim * rim);
+    pos.set([x, y + 0.004 + thick, z], k * 3);
     c.copy(THIN).lerp(FAT, thick / (THICK * 1.3));
     col.set([c.r, c.g, c.b], k * 3);
   }
