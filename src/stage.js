@@ -252,8 +252,10 @@ export function createStage({ canvas, stage, motion, first }) {
       .to(o, { v: 0, duration: 0.2, ease: 'power1.in', onUpdate: () => fade(p, o.v) }, 0.05));
     p.tl.data = () => park(p);
   }
-  // Entra el nuevo (0,45 s: crece con un rebote suave y termina de girar), superpuesto con la salida
-  function enter(p, order, animate) {
+  // Entra el nuevo (0,45 s: crece con un rebote suave y termina de girar), superpuesto con la salida. Si llegó tarde
+  // (se estaba armando cuando lo pidieron), entra más rápido: quieto a los 0,45 s del clic o lo antes posible después
+  const ENTER = 0.45, ENTER_MIN = 0.2;
+  function enter(p, order, animate, late = 0) {
     p.tl?.kill();
     const was = p.group.visible; // estaba saliendo y lo volvieron a elegir: sigue desde donde está
     p.group.visible = true;
@@ -262,14 +264,16 @@ export function createStage({ canvas, stage, motion, first }) {
     const o = { v: was ? p.fadeV : 0 };
     fade(p, o.v);
     if (!was) { p.group.scale.setScalar(0.6); p.group.rotation.y = -0.9; }
+    const dur = Math.min(ENTER, Math.max(ENTER_MIN, ENTER - late));
     p.tl = busy(gsap.timeline({ onUpdate: () => { dirty = true; } })
-      .to(p.group.scale, { x: 1, y: 1, z: 1, duration: 0.45, ease: 'back.out(1.4)' }, 0)
-      .to(p.group.rotation, { y: 0, duration: 0.45, ease: 'power3.out' }, 0)
+      .to(p.group.scale, { x: 1, y: 1, z: 1, duration: dur, ease: 'back.out(1.4)' }, 0)
+      .to(p.group.rotation, { y: 0, duration: dur, ease: 'power3.out' }, 0)
       .to(o, { v: 1, duration: 0.15, ease: 'none', onUpdate: () => fade(p, o.v) }, 0));
   }
 
   /** Muestra un producto: el que estaba sale ya mismo y el nuevo entra superpuesto (o apenas termina de armarse). */
   async function show(kind, order, animate = motion) {
+    const asked = performance.now();
     want = { kind, order };
     if (!ready) { load(kind); return; } // al terminar de arrancar se muestra `want`
     traceMove = traceStill = TRACE;
@@ -278,7 +282,7 @@ export function createStage({ canvas, stage, motion, first }) {
     const p = await load(kind);
     if (want.kind !== kind || current === p) return;
     current = p;
-    enter(p, want.order, animate);
+    enter(p, want.order, animate, (performance.now() - asked) / 1000);
   }
 
   // Precarga en momentos libres, en el orden pedido; prioritize(kind) pasa uno al frente de la cola
