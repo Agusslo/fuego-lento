@@ -4,6 +4,9 @@ import { idle } from './anim.js';
 
 // Cede el hilo (input y pintado pasan primero) sin esperar a que esté libre
 const yieldNow = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promise((res) => setTimeout(res, 0)));
+// Cede hasta después del próximo cuadro: con el 3D a la vista, un paso de armado por cuadro (scheduler.yield deja
+// encadenar varios pasos sin dibujar y el cuadro se estira)
+const afterFrame = () => new Promise((res) => requestAnimationFrame(() => setTimeout(res, 0)));
 
 // El escenario 3D: renderer, luz de horno, tabla de madera, giro con inercia y el cambio de un producto a otro.
 // Cada producto (pizza, empanada, pancho, hamburguesa, papas) es un módulo aparte que se baja recién cuando hace
@@ -193,7 +196,7 @@ export function createStage({ canvas, stage, motion, first }) {
   let moving = 0;
   // El que se está esperando (el primero o el que se tocó) no espera momentos libres: solo cede el hilo entre pasos
   const calm = async (urgent) => {
-    if (urgent()) return yieldNow();
+    if (urgent()) return ready ? afterFrame() : yieldNow();
     await idle();
     while (!urgent() && moving) await idle();
   };
