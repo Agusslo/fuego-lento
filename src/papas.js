@@ -16,6 +16,7 @@ const COUNTS = [36, 42, 48]; // por tamaño, de chico a grande
 const SCALES = [0.74, 0.82, 0.9]; // la caja es alta: así entra en el cuadro de la cámara
 const FRY_L = 0.66, FRY_W = 0.034, SHAPES = 3; // largo y medio ancho de una papa; formas distintas de papa
 const GRAINS = 120; // granos de sal
+const HEAP = 0.9, INNER = 0.36; // las papas del medio (punta a menos de INNER del centro) no pasan de HEAP: el cheddar las tapa
 const LAYER = 30, THICK = 0.04, DRIPS = 3, GROW = 0.45; // malla del cheddar, su grosor, chorreadas y cuánto tarda en volcarse
 const RED = new THREE.Color('#c8321f'), WHITE = new THREE.Color('#f4ead8');
 
@@ -140,24 +141,26 @@ function fryTop({ a, b }, x, z) {
 const CHEDDAR = new THREE.Color(0.62, 0.5, 0.12);
 const solidColor = (g, [r, gr, b] = [1, 1, 1]) => g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [r, gr, b]).flat(), 3));
 
-// Capa de cheddar: malla plana subdividida, cada vértice apoyado con un rayo hacia abajo sobre las papas. Hace puente
-// sobre las rendijas (máximo de los vecinos y suavizado), deja asomar las papas más altas y tiene el borde irregular,
-// más fino que el medio. Los triángulos van del centro hacia afuera: drawRange la hace volcarse.
+// Capa de cheddar: malla plana subdividida, cada vértice apoyado con un rayo hacia abajo sobre las papas. Queda encima
+// de todas las que tapa (puente sobre las rendijas, nunca por debajo de una papa); las más altas están todas afuera de
+// INNER y asoman alrededor del borde. Borde irregular y más fino que el medio. Los triángulos van del centro hacia
+// afuera: drawRange la hace volcarse.
 function cheeseLayer(heightAt, seed) {
   const N = LAYER + 1, E = halfW(BOX_H) - 0.06, r = rng(seed), xs = (i) => -E + (2 * E * i) / LAYER;
   const raw = Float32Array.from({ length: N * N }, (_, k) => heightAt(xs(k % N), xs(Math.floor(k / N))));
-  const tops = raw.filter((v) => v > FILL_Y + 0.03).sort(), cap = tops[Math.floor(tops.length * 0.45)] ?? BOX_H; // las más altas asoman
+  const low = raw.map((v) => Math.min(v, HEAP + FRY_R + 0.02));
   const near = (src, fn) => src.map((_, k) => {
     const i = k % N, j = Math.floor(k / N), v = [];
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (i + a >= 0 && i + a < N && j + b >= 0 && j + b < N) v.push(src[(j + b) * N + i + a]);
     return fn(v);
   });
-  let h = raw.map((v) => Math.min(v, cap));
-  for (let pass = 0; pass < 3; pass++) h = near(h, (v) => Math.max(...v)); // puente sobre las rendijas entre papas
-  for (let pass = 0; pass < 3; pass++) h = near(h, (v) => v.reduce((x, y) => x + y) / v.length);
+  let h = low;
+  for (let pass = 0; pass < 2; pass++) h = near(h, (v) => Math.max(...v)); // puente sobre las rendijas entre papas
+  for (let pass = 0; pass < 2; pass++) h = near(h, (v) => v.reduce((x, y) => x + y) / v.length); // se marcan las papas de abajo
+  h = h.map((v, k) => Math.max(v, low[k])); // el suavizado no la deja por debajo de ninguna papa
   // borde: un círculo deformado con ruido, adentro de la boca de la caja
   const cx = (r() - 0.5) * 0.06, cz = (r() - 0.5) * 0.06, ph = r() * 50;
-  const edge = (a) => Math.min(E, E * 0.78 * (1 + 0.36 * (noise2(Math.cos(a) * 1.4 + ph, Math.sin(a) * 1.4 + ph) - 0.5) + 0.05 * Math.sin(a * 7 + ph)));
+  const edge = (a) => Math.min(INNER, E * 0.66 * (1 + 0.36 * (noise2(Math.cos(a) * 1.4 + ph, Math.sin(a) * 1.4 + ph) - 0.5) + 0.05 * Math.sin(a * 7 + ph)));
   const fr = new Float32Array(N * N), keep = new Uint8Array(N * N), pos = new Float32Array(N * N * 3), col = new Float32Array(N * N * 3);
   for (let k = 0; k < N * N; k++) {
     const dx = xs(k % N) - cx, dz = xs(Math.floor(k / N)) - cz;
@@ -168,16 +171,17 @@ function cheeseLayer(heightAt, seed) {
     const i = k % N, j = Math.floor(k / N);
     if ([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([a, b]) => keep[(j + b) * N + i + a] === 2 && i + a >= 0 && i + a < N)) keep[k] = 1;
   }
-  const c = new THREE.Color(), EDGE = CHEDDAR.clone().multiply(new THREE.Color(0.92, 0.8, 0.7)); // el borde, más fino, un poco más tostado
+  // tono según el grosor: más claro donde es fino (borde), más oscuro donde se junta
+  const c = new THREE.Color(), THIN = CHEDDAR.clone().multiply(new THREE.Color(1.35, 1.4, 1.7)), FAT = CHEDDAR.clone().multiply(new THREE.Color(0.85, 0.72, 0.55));
   for (let k = 0; k < N * N; k++) {
     let x = xs(k % N), z = xs(Math.floor(k / N));
     if (keep[k] === 1) { // el de afuera se corre hasta el borde: contorno parejo, sin escalones de la grilla
       const a = Math.atan2(z - cz, x - cx), R = edge(a);
       x = cx + Math.cos(a) * R; z = cz + Math.sin(a) * R; fr[k] = 1;
     }
-    const inner = ramp(0, 0.3, 1 - fr[k]); // grosor: fino en el borde, parejo en el medio
-    pos.set([x, h[k] + 0.006 + THICK * inner, z], k * 3);
-    c.copy(CHEDDAR).lerp(EDGE, 1 - inner).multiplyScalar(0.93 + 0.12 * noise2(x * 9 + seed, z * 9));
+    const thick = THICK * ramp(0, 0.3, 1 - fr[k]) * (0.7 + 0.6 * noise2(x * 6 + seed, z * 6)); // fino en el borde, con charcos
+    pos.set([x, h[k] + 0.006 + thick, z], k * 3);
+    c.copy(THIN).lerp(FAT, thick / (THICK * 1.3));
     col.set([c.r, c.g, c.b], k * 3);
   }
   const tris = [];
@@ -317,6 +321,8 @@ export async function build({ mat, phys, ao, step }) {
       f = { i, mesh, slot, len, x, y, z, q, a: lo, b: hi };
       if (fits(lo) && fits(hi)) break;
     }
+    const over = f.b.y - HEAP + r() * 0.1; // las del medio quedan debajo del cheddar, a distintas alturas (se marcan abajo)
+    if (Math.hypot(f.b.x, f.b.z) < INNER && over > 0) { f.y -= over; f.a.y -= over; f.b.y -= over; }
     return f;
   });
   const m4 = new THREE.Matrix4(), p = new THREE.Vector3(), sc = new THREE.Vector3();
@@ -358,7 +364,7 @@ export async function build({ mat, phys, ao, step }) {
   await step();
 
   // Cheddar: por tamaño, una capa apoyada sobre las papas de ese tamaño y dos o tres chorreadas entre ellas
-  const cheeseMat = phys({ vertexColors: true, color: '#ffb020', roughness: 0.35, clearcoat: 0.5, clearcoatRoughness: 0.2, emissive: '#ff7a00', emissiveIntensity: 0.05 });
+  const cheeseMat = phys({ vertexColors: true, color: '#ffb020', roughness: 0.35, clearcoat: 0.7, clearcoatRoughness: 0.2, emissive: '#ff7a00', emissiveIntensity: 0.05 });
   const cheese = new THREE.Group();
   box.add(cheese);
   const cheeses = [];
