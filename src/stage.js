@@ -99,11 +99,13 @@ function contactShadow() {
   const c = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), x = c.getContext('2d');
   const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
   g.addColorStop(0, 'rgba(0,0,0,.65)');
-  g.addColorStop(0.7, 'rgba(0,0,0,.25)');
+  g.addColorStop(0.9, 'rgba(0,0,0,.35)'); // borde de la tabla
   g.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = g;
   x.fillRect(0, 0, 128, 128);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  // apenas más grande que la tabla: si llega al borde del canvas, el corte se ve como un cuadrado
+  const size = (BOARD_R + 0.12) * 2;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
   m.rotation.x = -Math.PI / 2;
   m.position.y = -0.13;
   return m;
