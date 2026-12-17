@@ -117,6 +117,7 @@ export default {
   //   tamanos: [{ id, nombre }]: los ítems llevan precios: { id: precio } en vez de precio (como las pizzas).
   // Lo que cada modelo sabe dibujar, en cada ítem:
   //   empanada: repulgue 'trenza' | 'pellizco' | 'tenedor' y tono (color de la masa, '#rrggbb'): así se distingue el gusto.
+  //     marca (opcional): de 1 a 3 letras de masa arriba de la empanada, como en la pizzería ('CC', 'JyQ', 'H').
   //   pancho: largo (1 = normal, hasta 1,4). Capa de extra: 'papaspay'.
   //   hamburguesa: capas de 'carne', 'queso', 'lechuga', 'tomate', 'cebolla', 'panceta' (se apilan en ese orden de abajo arriba).
   //   papas: cheddar: true. La cantidad de papas en 3D crece con el tamaño.
@@ -127,10 +128,10 @@ export default {
       modelo: 'empanada',
       armar: 'Elegí tus empanadas',
       items: [
-        { nombre: 'Carne cortada a cuchillo', descripcion: 'Con huevo, aceituna y comino.', precio: 1600, docena: 17000, repulgue: 'trenza', tono: '#d6a35f' },
-        { nombre: 'Jamón y queso', descripcion: 'Jamón cocido y muzzarella que se estira.', precio: 1500, docena: 16000, repulgue: 'tenedor', tono: '#e0b26a' },
-        { nombre: 'Humita', descripcion: 'Choclo cremoso con zapallo.', precio: 1500, docena: 16000, repulgue: 'pellizco', tono: '#e8c47c' },
-        { nombre: 'Caprese', descripcion: 'Tomate, muzzarella y albahaca.', precio: 1500, docena: 16000, repulgue: 'pellizco', tono: '#dcab66', sinStock: true },
+        { nombre: 'Carne cortada a cuchillo', descripcion: 'Con huevo, aceituna y comino.', precio: 1600, docena: 17000, repulgue: 'trenza', tono: '#d6a35f', marca: 'CC' },
+        { nombre: 'Jamón y queso', descripcion: 'Jamón cocido y muzzarella que se estira.', precio: 1500, docena: 16000, repulgue: 'tenedor', tono: '#e0b26a', marca: 'JyQ' },
+        { nombre: 'Humita', descripcion: 'Choclo cremoso con zapallo.', precio: 1500, docena: 16000, repulgue: 'pellizco', tono: '#e8c47c', marca: 'H' },
+        { nombre: 'Caprese', descripcion: 'Tomate, muzzarella y albahaca.', precio: 1500, docena: 16000, repulgue: 'pellizco', tono: '#dcab66', marca: 'C', sinStock: true },
       ],
     },
     {

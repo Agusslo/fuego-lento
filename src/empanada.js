@@ -116,6 +116,50 @@ const RIMS = {
   tenedor: { r0: 0.04, w: 1.5, h: 0.45, y: 0.022, out: 0.97, shape: (t) => 1 - 0.35 * Math.exp(-(((t * 34) % 1 - 0.5) ** 2) / 0.006) },
 };
 
+// La marca del gusto ('CC', 'JyQ'...): letras de masa en relieve sobre la cúpula, como las marcan en la pizzería.
+// Una grilla que copia la superficie del cuerpo (mismo perfil, inflado y ampollas) y sube donde está la letra;
+// el borde lo recorta alphaTest con la misma máscara, así las letras quedan redondeadas y sin escalones.
+const MARK_W = 0.84, MARK_D = 0.38, MARK_Z = 0.2; // ancho y fondo del parche; centro hacia adelante (z sin aplastar)
+function markMask(text) {
+  const W = 512, Hh = 232, cv = Object.assign(document.createElement('canvas'), { width: W, height: Hh }), x = cv.getContext('2d');
+  let px = 200;
+  x.letterSpacing = '14px'; // que las letras no se peguen
+  x.font = `italic 700 ${px}px Georgia, 'Times New Roman', serif`;
+  px = Math.min(px, (px * 460) / x.measureText(text).width);
+  x.font = `italic 700 ${px}px Georgia, 'Times New Roman', serif`;
+  Object.assign(x, { textAlign: 'center', textBaseline: 'middle', lineJoin: 'round', lineWidth: px * 0.09, fillStyle: '#fff', strokeStyle: '#fff' });
+  x.filter = 'blur(3px)'; // tiras de masa: bordes redondos
+  x.fillText(text, W / 2, Hh / 2 + px * 0.04);
+  x.strokeText(text, W / 2, Hh / 2 + px * 0.04);
+  return { cv, data: x.getImageData(0, 0, W, Hh).data, W, H: Hh };
+}
+function markGeometry(text) {
+  const m = markMask(text), NX = 120, NZ = 56, pos = [], uv = [], col = [], idx = [], c = new THREE.Color();
+  const at = (u, v) => m.data[(Math.min(m.H - 1, Math.floor(v * m.H)) * m.W + Math.min(m.W - 1, Math.floor(u * m.W))) * 4 + 3] / 255;
+  for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
+    const u = i / NX, v = j / NZ, x = (u - 0.5) * MARK_W, z = MARK_Z + (v - 0.5) * MARK_D; // v = 0: arriba de la letra, hacia el doblez
+    const d = Math.min(1, Math.hypot(x, z) / R), y = 0.02 + H * Math.sqrt(1 - d * d) ** 0.75; // el perfil del cuerpo
+    const puff = 1 + 0.06 * (noise2(x * 5 + 3, z * 5) - 0.5), k = at(u, v);
+    pos.push(x, y * puff + blister(x, z) * ramp(0.08, 0.2, y) * 0.012 + 0.003 + 0.022 * Math.sqrt(k), (z < 0 ? z * BACK : z) - (R * (1 - BACK)) / 2);
+    uv.push(u, 1 - v);
+    // la tira se tuesta más arriba que en los costados
+    c.copy(TOAST).lerp(DEEP, 0.15 + 0.7 * k * k).multiplyScalar(1 / FLOUR_BASE);
+    col.push(c.r, c.g, c.b);
+  }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+    const a = j * (NX + 1) + i, b = a + NX + 1;
+    idx.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const alpha = new THREE.CanvasTexture(m.cv);
+  return { geometry: g, alpha };
+}
+
 // Dónde va cada una: una sola grande en el medio; varias en ronda (con el doblez hacia adentro), el centro y arriba
 function slots() {
   const out = [], ring = [0, 3, 1, 4, 2, 5]; // así 2, 4 y 6 quedan parejas
@@ -142,6 +186,21 @@ export async function build({ mat, phys, ao, step }) {
     rims[k] = new THREE.InstancedMesh(rimGeometry(d), phys({ ...egg, roughness: 0.5, vertexColors: true }), MAX);
     await step();
   }
+  // las marcas se hacen la primera vez que aparece cada una
+  const marks = {};
+  const markOf = (text) => {
+    if (!text) return null;
+    if (!marks[text]) {
+      const { geometry, alpha } = markGeometry(text);
+      const m = new THREE.InstancedMesh(geometry, phys({ ...egg, roughness: 0.5, vertexColors: true, alphaMap: alpha, alphaTest: 0.5 }), MAX);
+      for (let i = 0; i < MAX; i++) { m.setMatrixAt(i, ZERO); m.setColorAt(i, white); }
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.receiveShadow = true;
+      m.frustumCulled = false;
+      group.add((marks[text] = m));
+    }
+    return marks[text];
+  };
   const shade = ao(1.7, 1.7);
   group.add(shade);
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0), white = new THREE.Color(1, 1, 1);
@@ -152,15 +211,16 @@ export async function build({ mat, phys, ao, step }) {
     m.frustumCulled = false;
     group.add(m);
   }
+  markOf('·'); // compila el material de las marcas junto con el resto (todas usan el mismo programa)
 
   const SLOTS = slots(), jitter = rng(5), JIT = SLOTS.map(() => [(jitter() - 0.5) * 0.3, 0.95 + jitter() * 0.1]);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   const tint = new THREE.Color(), rimTint = new THREE.Color();
   // Una empanada en el lugar i: cuerpo y repulgue se mueven juntos y toman el tono del gusto
-  const piece = (i, hero, style, tono, delay) => {
+  const piece = (i, hero, style, tono, marca, delay) => {
     const sl = hero ? { x: 0, y: 0, z: 0.05, yaw: -0.35 } : SLOTS[i], s = (hero ? HERO_S : MANY_S) * JIT[i][1];
     q.setFromAxisAngle(up, sl.yaw + JIT[i][0]);
-    const quat = q.clone(), rim = rims[style];
+    const quat = q.clone(), rim = rims[style], mark = markOf(marca), parts = mark ? [body, rim, mark] : [body, rim];
     return {
       delay,
       draw(lift, sx, sy, k) {
@@ -173,7 +233,8 @@ export async function build({ mat, phys, ao, step }) {
         body.setColorAt(i, tint);
         rim.setMatrixAt(i, m4);
         rim.setColorAt(i, rimTint);
-        for (const m of [body, rim]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
+        if (mark) { mark.setMatrixAt(i, m4); mark.setColorAt(i, rimTint); }
+        for (const m of parts) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
       },
     };
   };
@@ -181,11 +242,11 @@ export async function build({ mat, phys, ao, step }) {
   const pieces = createPieces();
   return {
     group,
-    // order: { it (repulgue, tono), k ('u' o 'd'), qty }: la docena son 12, sueltas una por unidad
+    // order: { it (repulgue, tono, marca), k ('u' o 'd'), qty }: la docena son 12, sueltas una por unidad
     set({ it, k, qty }, animate) {
       const n = k === 'd' ? MAX : Math.min(qty, MAX), hero = n === 1;
       shade.scale.setScalar(hero ? 0.9 : 1.6);
-      pieces.set(Array.from({ length: n }, (_, i) => [`${it.repulgue}${it.tono}${hero}${i}`, piece(i, hero, it.repulgue, it.tono, i * STAGGER)]), animate);
+      pieces.set(Array.from({ length: n }, (_, i) => [`${it.repulgue}${it.tono}${it.marca}${hero}${i}`, piece(i, hero, it.repulgue, it.tono, it.marca, i * STAGGER)]), animate);
     },
     tick: (dt) => pieces.tick(dt),
   };

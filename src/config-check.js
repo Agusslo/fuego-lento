@@ -82,6 +82,7 @@ export function checkConfig(c) {
     list(cat.items).forEach((it, i) => {
       const wi = `${w}.items[${i}]${it?.nombre ? ` (${it.nombre})` : ''}`;
       if (cat.modelo === 'empanada') need(REPULGUES.includes(it.repulgue) && HEX.test(it.tono ?? ''), `${wi}: repulgue (${REPULGUES.join(', ')}) y tono tipo #a1b2c3`);
+      if (cat.modelo === 'empanada') need(it.marca === undefined || /^\S{1,3}$/.test(it.marca), `${wi}: marca de 1 a 3 letras (ej. 'CC')`);
       if (cat.modelo === 'hamburguesa') need(Array.isArray(it.capas) && it.capas.length > 0 && it.capas.every((k) => capas.includes(k)), `${wi}: capas de: ${capas.join(', ')}`);
       if (cat.modelo === 'pancho') need(it.largo === undefined || (it.largo >= 1 && it.largo <= 1.4), `${wi}: largo entre 1 y 1,4`);
     });
