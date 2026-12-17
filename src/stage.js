@@ -272,8 +272,8 @@ export function createStage({ canvas, stage, motion, first }) {
   async function show(kind, order, animate = motion) {
     want = { kind, order };
     if (!ready) { load(kind); return; } // al terminar de arrancar se muestra `want`
-    if (current?.kind === kind) { current.set(order, animate); dirty = true; return; }
     traceMove = traceStill = TRACE;
+    if (current?.kind === kind) { current.set(order, animate); dirty = true; return; }
     if (current) { leave(current, animate); current = null; dirty = true; }
     const p = await load(kind);
     if (want.kind !== kind || current === p) return;
