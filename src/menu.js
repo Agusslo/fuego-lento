@@ -7,7 +7,7 @@ export const PIZZAS = config.pizzas;
 export const SIZES = config.tamanos;
 export const CATEGORIES = config.carta;
 // Lo que el 3D sabe dibujar (pizza.js). salsa y muzzarella son capas; el resto cae encima
-export const TOPPINGS = ['salsa', 'muzzarella', 'aceitunas', 'jamon', 'morron', 'cebolla', 'rucula', 'tomate'];
+export const TOPPINGS = ['salsa', 'muzzarella', 'aceitunas', 'jamon', 'crudo', 'morron', 'cebolla', 'rucula', 'tomate'];
 export const VIEWS = ['entera', 'media', 'porcion'];
 // Lo que sabe dibujar cada modelo 3D de la carta (ver config.js)
 export const REPULGUES = ['trenza', 'pellizco', 'tenedor'];

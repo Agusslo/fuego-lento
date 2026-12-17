@@ -97,13 +97,13 @@ export default {
   ],
 
   // Pizzas: precios por tamaño (el tamaño que falta no se vende en esa pizza). toppings: lo que se ve en 3D,
-  // en orden: salsa, muzzarella, aceitunas, jamon, morron, cebolla, rucula, tomate. sinStock: true = no se puede pedir
+  // en orden: salsa, muzzarella, aceitunas, jamon, crudo, morron, cebolla, rucula, tomate. sinStock: true = no se puede pedir
   pizzas: [
     { nombre: 'Muzzarella', descripcion: 'Salsa de tomate perita, muzzarella en hebras y aceitunas verdes. La de siempre, bien hecha.', precios: { grande: 13500, chica: 10000, media: 7500, porcion: 2200 }, toppings: ['salsa', 'muzzarella', 'aceitunas'] },
     { nombre: 'Napolitana', descripcion: 'Muzzarella, rodajas de tomate, ajo laminado y orégano. Se pide con el pan en la mano.', precios: { grande: 15000, chica: 11000, media: 8300, porcion: 2500 }, toppings: ['salsa', 'muzzarella', 'tomate', 'aceitunas'] },
     { nombre: 'Especial', descripcion: 'Jamón cocido natural, morrón asado en el horno y aceitunas sobre la muzzarella.', precios: { grande: 16500, chica: 12000, media: 9000, porcion: 2700 }, toppings: ['salsa', 'muzzarella', 'jamon', 'morron', 'aceitunas'] },
     { nombre: 'Fugazzeta', descripcion: 'Cebolla blanca en pluma sobre muzzarella, sin salsa. Dorada de abajo, jugosa arriba.', precios: { grande: 15000, chica: 11000, media: 8300, porcion: 2500 }, toppings: ['muzzarella', 'cebolla', 'aceitunas'] },
-    { nombre: 'Rúcula y crudo', descripcion: 'Sale del horno con muzzarella y le ponemos jamón crudo y rúcula fresca encima.', precios: { grande: 18500, chica: 13500, media: 10000 }, toppings: ['salsa', 'muzzarella', 'jamon', 'rucula'] },
+    { nombre: 'Rúcula y crudo', descripcion: 'Sale del horno con muzzarella y le ponemos jamón crudo y rúcula fresca encima.', precios: { grande: 18500, chica: 13500, media: 10000 }, toppings: ['salsa', 'muzzarella', 'crudo', 'rucula'] },
     { nombre: 'Fugazza', descripcion: 'La original: masa, cebolla, aceitunas y aceite de oliva. Sin queso y sin vueltas.', precios: { grande: 11000, chica: 8500, porcion: 1800 }, toppings: ['cebolla', 'aceitunas'] },
   ],
 

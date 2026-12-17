@@ -10,7 +10,7 @@ export const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => `&#${ch.charCode
 export const money = (n) => config.moneda.simbolo + n.toLocaleString(config.moneda.idioma);
 const C = config.colores;
 
-export const TOPPING_NAMES = { salsa: 'Salsa de tomate', muzzarella: 'Muzzarella', aceitunas: 'Aceitunas', jamon: 'Jamón', morron: 'Morrón', cebolla: 'Cebolla', rucula: 'Rúcula', tomate: 'Tomate' };
+export const TOPPING_NAMES = { salsa: 'Salsa de tomate', muzzarella: 'Muzzarella', aceitunas: 'Aceitunas', jamon: 'Jamón', crudo: 'Jamón crudo', morron: 'Morrón', cebolla: 'Cebolla', rucula: 'Rúcula', tomate: 'Tomate' };
 export const CAPA_NAMES = { carne: 'Carne', queso: 'Queso', lechuga: 'Lechuga', tomate: 'Tomate', cebolla: 'Cebolla', panceta: 'Panceta', papaspay: 'Papas pay' };
 export const tagsHtml = (p) => tagList(p.toppings.map((t) => TOPPING_NAMES[t]));
 export const tagList = (names) => names.map((n) => `<li>${esc(n)}</li>`).join('');
